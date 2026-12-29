@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tadpole Terrace - Pond Boarding School</title>
+<style>
+  :root{--ink:#17483e;--cream:#fff8d8;--gold:#ffdb70;--deep:#1d5f57}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+  body{color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(#98d5a7,#2f8177);touch-action:none;user-select:none;-webkit-user-select:none}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column}
+  header{flex:none;display:flex;align-items:center;gap:10px;padding:6px 12px;background:#f4f1d8;border-bottom:2px solid #c9d9a8;min-height:44px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:1.05rem;white-space:nowrap}
+  .brand canvas{display:block}
+  .hud{display:flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:nowrap}
+  .pill{background:#fffdf0;border:2px solid #b9d6a4;border-radius:999px;padding:3px 10px;font-weight:700;font-size:.92rem;white-space:nowrap}
+  .pill.marks{border-color:#d98a7a;background:#fff3ec}
+  .pill.marks b{color:#a8322a}
+  .pill.socks.down{border-color:#d98a7a;background:#ffe3d8;color:#8d2a22}
+  button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:6px 14px;background:#ffdb70;color:#17483e;box-shadow:0 2px 0 #b8923a;cursor:pointer}
+  button:active{transform:translateY(1px);box-shadow:0 1px 0 #b8923a}
+  button.green{background:#226849;color:#fff;box-shadow:0 2px 0 #123e32}
+  #stage{position:relative;flex:1;min-height:0}
+  canvas#game{display:block;width:100%;height:100%}
+  #controls{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 14px calc(6px + env(safe-area-inset-bottom));background:#d9f0d9f2;border-top:2px solid #b9d6a4}
+  .pad{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,50px);gap:6px}
+  .pad button{padding:0;border-radius:16px;font-size:1.3rem;background:#ffdb70}
+  .pad .up{grid-column:2;grid-row:1}
+  .pad .left{grid-column:1;grid-row:2}
+  .pad .down{grid-column:2;grid-row:2}
+  .pad .right{grid-column:3;grid-row:2}
+  .actions{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+  .actions button{min-width:150px;padding:10px 16px}
+  #socksBtn.urgent{background:#ff9d7a;box-shadow:0 2px 0 #b85a3a;animation:pulse .8s infinite alternate}
+  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.05)}}
+  .hint{font-size:.8rem;color:#2d5d4d;text-align:center}
+  .overlay{position:absolute;inset:0;background:#17483ed9;display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow:auto;z-index:5}
+  .overlay>.card{margin:auto}
+  .overlay[hidden]{display:none}
+  .card{background:#fffdf0;border:3px solid #b9d6a4;border-radius:22px;padding:16px 20px;max-width:760px;width:100%;box-shadow:0 10px 30px #0b2c2840;text-align:center}
+  .card h1{margin:2px 0 2px;font-size:2rem;letter-spacing:.5px}
+  .card h2{margin:4px 0 8px;font-size:1.15rem;font-weight:700;color:#2d6a4f}
+  .card p{margin:6px 0;line-height:1.35}
+  #friendPortraits{display:block;margin:4px auto 2px;max-width:100%;width:560px;height:auto}
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left;margin:8px 0}
+  @media (min-width:701px) and (max-height:860px){#friendPortraits{width:470px}.card{padding:10px 18px}.rules{margin:6px 0}.rules li{line-height:1.25}.big{margin-top:4px;padding:8px 24px}table.tt td{padding:1px 10px}}
+  .rules div{background:#eef7df;border:2px solid #c6dfb0;border-radius:14px;padding:8px 12px}
+  .rules h3{margin:0 0 4px;font-size:.95rem}
+  .rules ul{margin:0;padding-left:18px;font-size:.9rem;line-height:1.35}
+  table.tt{border-collapse:collapse;margin:4px auto;font-size:.9rem}
+  table.tt td{padding:2px 10px;border-bottom:1px solid #d5e6c2;text-align:left}
+  table.tt td:first-child{font-weight:700;white-space:nowrap}
+  .big{font-size:1.05rem;padding:10px 26px;margin-top:8px}
+  #expelled .card{border-color:#c9564a;background:#fff6f1}
+  #expelled h1{color:#a8322a;font-size:2.6rem;letter-spacing:2px}
+  #expelled ol{text-align:left;display:inline-block;margin:6px 0;padding-left:22px;line-height:1.4}
+  #ttPanel .card{max-width:460px}
+  @media (max-width:700px){
+    header{padding:4px 8px;gap:6px;min-height:38px}
+    .brand span{font-size:.95rem}
+    .pill{font-size:.78rem;padding:2px 7px}
+    #periodPill,#socksPill{display:none}
+    .brand span{display:none}
+    #ttBtn{padding:4px 9px}
+    #friendPortraits{width:100%}
+    #start .card{padding:8px 10px}
+    #start .card h1{font-size:1.4rem}
+    #start .card h2{font-size:.92rem;margin:2px 0 4px}
+    #start .rules{gap:5px;margin:5px 0}
+    #start .rules div{padding:5px 10px}
+    #start .rules ul{font-size:.8rem;line-height:1.28}
+    #start table.tt{font-size:.78rem}
+    #start table.tt td{padding:1px 5px}
+    #start .big{margin-top:4px;padding:8px 20px}
+    .card h2{font-size:1rem}
+    .card p{font-size:.9rem}
+    table.tt{font-size:.82rem}
+    table.tt td{padding:2px 6px}
+    .big{padding:9px 22px}
+    .pad{grid-template-columns:repeat(3,50px);grid-template-rows:repeat(2,46px);gap:5px}
+    .actions button{min-width:128px;padding:9px 12px}
+    .hint{display:none}
+    .card{padding:12px 12px;border-radius:18px}
+    .card h1{font-size:1.55rem}
+    .rules{grid-template-columns:1fr;gap:6px}
+    .rules ul{font-size:.84rem}
+  }
+  @media (max-height:520px) and (orientation:landscape){
+    .rules{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><canvas id="brandIcon" width="34" height="30"></canvas><span>Tadpole Terrace</span></div>
+    <div class="hud">
+      <div class="pill" id="clockPill">7:00 am</div>
+      <div class="pill" id="periodPill">Morning</div>
+      <div class="pill marks" id="marksPill">Order marks: <b>0</b>/5</div>
+      <div class="pill socks" id="socksPill">Socks: up</div>
+      <button id="ttBtn" type="button">Timetable</button>
+    </div>
+  </header>
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div class="overlay" id="start">
+      <div class="card">
+        <h1>Tadpole Terrace</h1>
+        <h2>An all-girls tadpole boarding school on the pond</h2>
+        <canvas id="friendPortraits" width="640" height="190"></canvas>
+        <button class="big green" id="startBtn" type="button">Start the school day</button>
+        <p>You start the day in the dormitory with your friends <b>Lily</b>, <b>Hilary</b>, <b>Freya</b> and <b>Fiona</b>.</p>
+        <div class="rules">
+          <div>
+            <h3>School rules</h3>
+            <ul>
+              <li>Be on time for breakfast, class, lunch and dinner.</li>
+              <li>Do not take too long in the shower.</li>
+              <li>Keep your socks pulled up.</li>
+              <li>Each broken rule is an order mark from the Matron.</li>
+              <li><b>5 order marks and you are expelled.</b></li>
+            </ul>
+          </div>
+          <div>
+            <h3>School day timetable</h3>
+            <table class="tt" id="startTT"></table>
+          </div>
+        </div>
+        <p class="hint">Move with the arrow keys, WASD or the arrow buttons. Press P or the Pull socks up button to fix your socks.</p>
+      </div>
+    </div>
+    <div class="overlay" id="expelled" hidden>
+      <div class="card">
+        <canvas id="expelArt" width="220" height="150"></canvas>
+        <h1>EXPELLED</h1>
+        <p><b>You have 5 order marks.</b> The Matron has sent you home from Tadpole Terrace.</p>
+        <ol id="expelList"></ol>
+        <div><button class="big green" id="restartBtn" type="button">Start again</button></div>
+      </div>
+    </div>
+    <div class="overlay" id="ttPanel" hidden>
+      <div class="card">
+        <h2>School day timetable</h2>
+        <table class="tt" id="panelTT"></table>
+        <p>Arrive before the bell rings or the Matron gives you an order mark.</p>
+        <div><button class="big" id="ttClose" type="button">Close</button></div>
+      </div>
+    </div>
+  </div>
+  <div id="controls">
+    <div class="pad" aria-label="Move">
+      <button class="up" type="button" data-dir="up" aria-label="Up">&#8593;</button>
+      <button class="left" type="button" data-dir="left" aria-label="Left">&#8592;</button>
+      <button class="down" type="button" data-dir="down" aria-label="Down">&#8595;</button>
+      <button class="right" type="button" data-dir="right" aria-label="Right">&#8594;</button>
+    </div>
+    <div class="hint">Arrow keys or WASD to move<br>P to pull socks up</div>
+    <div class="actions">
+      <button id="socksBtn" type="button">Pull socks up</button>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+/* ===================== World ===================== */
+const WORLD_W=2600, WORLD_H=1900;
+const T=22; // wall thickness
+const rooms=[
+  {id:'dorm', name:'Dormitory', x:80, y:80, w:1000, h:640, floor:'#e9d7ad', door:'bottom', doorAt:520, doorW:150},
+  {id:'showers', name:'Showers', x:1520, y:80, w:1000, h:640, floor:'#cfe6ee', door:'bottom', doorAt:2020, doorW:150},
+  {id:'dining', name:'Dining Hall', x:80, y:1180, w:900, h:640, floor:'#efd9a6', door:'top', doorAt:470, doorW:150},
+  {id:'classroom', name:'Classroom', x:1060, y:1180, w:760, h:640, floor:'#e3d3ab', door:'top', doorAt:1440, doorW:150},
+  {id:'library', name:'Pond Library', x:1900, y:1180, w:620, h:640, floor:'#e6d2b4', door:'top', doorAt:2210, doorW:150},
+];
+const roomById={}; rooms.forEach(r=>roomById[r.id]=r);
+const walls=[];
+for(const r of rooms){
+  const x0=r.x,y0=r.y,x1=r.x+r.w,y1=r.y+r.h;
+  walls.push({x:x0,y:y0,w:r.w,h:T});
+  walls.push({x:x0,y:y0,w:T,h:r.h});
+  walls.push({x:x1-T,y:y0,w:T,h:r.h});
+  const wy=r.door==='top'?y0:y1-T;
+  const dl=r.doorAt-r.doorW/2, dr=r.doorAt+r.doorW/2;
+  walls.push({x:x0,y:wy,w:dl-x0,h:T});
+  walls.push({x:dr,y:wy,w:x1-dr,h:T});
+}
+// pond edge rocks (solid border)
+const border=[{x:0,y:0,w:WORLD_W,h:36},{x:0,y:WORLD_H-36,w:WORLD_W,h:36},{x:0,y:0,w:36,h:WORLD_H},{x:WORLD_W-36,y:0,w:36,h:WORLD_H}];
+const solids=walls.concat(border);
+
+function roomAt(x,y){
+  for(const r of rooms){ if(x>r.x&&x<r.x+r.w&&y>r.y&&y<r.y+r.h) return r.id; }
+  return 'grounds';
+}
+
+/* ===================== Timetable ===================== */
+// School minutes from midnight. Real seconds per school minute is set by TIME_RATE.
+const TIME_RATE=0.62; // school minutes per real second (1 school hour is about 97 real seconds)
+const DAY_START=7*60;
+const DAY_END=19*60+30;
+const EVENTS=[
+  {id:'breakfast', label:'Breakfast', place:'Dining Hall', room:'dining', start:7*60+30, bell:7*60+45, end:8*60+15},
+  {id:'class1', label:'Morning class', place:'Classroom', room:'classroom', start:9*60, bell:9*60+15, end:12*60},
+  {id:'lunch', label:'Lunch', place:'Dining Hall', room:'dining', start:12*60, bell:12*60+15, end:13*60},
+  {id:'class2', label:'Afternoon class', place:'Classroom', room:'classroom', start:13*60+30, bell:13*60+45, end:15*60+30},
+  {id:'dinner', label:'Dinner', place:'Dining Hall', room:'dining', start:18*60, bell:18*60+15, end:19*60},
+];
+function fmtTime(m){
+  m=Math.floor(m);
+  let h=Math.floor(m/60), mm=m%60;
+  const ap=h>=12?'pm':'am';
+  let hh=h%12; if(hh===0)hh=12;
+  return hh+':'+(mm<10?'0':'')+mm+' '+ap;
+}
+function fillTimetable(table){
+  table.innerHTML='';
+  const rows=[['7:00 am','Wake up in the dormitory']].concat(EVENTS.map(e=>[fmtTime(e.start)+' - '+fmtTime(e.end), e.label+' in the '+e.place+' (bell '+fmtTime(e.bell)+')']));
+  rows.push(['7:30 pm','Lights out']);
+  for(const [a,b] of rows){
+    const tr=document.createElement('tr');
+    const td1=document.createElement('td'); td1.textContent=a;
+    const td2=document.createElement('td'); td2.textContent=b;
+    tr.appendChild(td1); tr.appendChild(td2); table.appendChild(tr);
+  }
+}
+
+/* ===================== Characters ===================== */
+const FRIEND_COLORS={Lily:'#e993a5',Hilary:'#8b78cb',Freya:'#ed8c52',Fiona:'#a7bd4b'};
+function makeTadpole(name,x,y,color,extra){
+  return Object.assign({name,x,y,color,r:21,kind:'tadpole',bow:true,phase:Math.random()*6,facing:1,moving:false,tx:x,ty:y,wait:0,path:null,speed:120},extra||{});
+}
+let player, friends, others, matron, teacher;
+let state;
+
+function resetGame(){
+  player=makeTadpole('You',560,470,'#3c9b68',{r:22,speed:215,socksDown:false,sockTimer:16,downFor:0,sockMarked:false});
+  friends=[
+    makeTadpole('Lily',470,420,FRIEND_COLORS.Lily),
+    makeTadpole('Hilary',650,420,FRIEND_COLORS.Hilary),
+    makeTadpole('Freya',455,520,FRIEND_COLORS.Freya),
+    makeTadpole('Fiona',665,520,FRIEND_COLORS.Fiona),
+  ];
+  friends.forEach((f,i)=>{f.followSlot=i;});
+  others=[
+    makeTadpole('Poppy',1300,900,'#db7cba'),
+    makeTadpole('Daisy',760,960,'#f2bd4b'),
+    makeTadpole('Rosie',1700,1000,'#58a6d8'),
+    makeTadpole('Hazel',1240,1500,'#54b8a2'),
+    makeTadpole('Clover',2150,1460,'#b5c95a'),
+    makeTadpole('Pearl',300,1450,'#c9a0dc'),
+    makeTadpole('Willow',1900,420,'#7fbf6a'),
+  ];
+  matron=Object.assign(makeTadpole('Matron',1300,860,'#5f9e62',{r:27,kind:'matron',bow:false,speed:78}),{route:0,bubble:'',bubbleT:0});
+  matron.waypoints=[[1300,860],[1300,1080],[520,1000],[470,860],[560,420],[900,380],[1250,560],[1500,900],[2020,860],[2000,420],[1700,380],[1500,900],[1440,1060],[1440,1330],[1700,1560],[1200,1560],[1440,1330],[1440,1060],[1000,1000],[470,1060],[470,1330],[300,1560],[800,1560],[470,1060]];
+  teacher=makeTadpole('Ms Coraina',1330,1392,'#4aa3a0',{r:26,kind:'teacher',bow:false,speed:40});
+  state={
+    mode:'start', time:DAY_START, day:1, marks:0, markLog:[],
+    attendance:{}, marked:{},
+    showerTime:0, showerMarked:false,
+    notices:[], banner:null, bannerT:0,
+    camX:0, camY:0, elapsed:0,
+  };
+  updateHud();
+}
+
+/* ===================== Input ===================== */
+const keys={up:false,down:false,left:false,right:false};
+const keyMap={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
+window.addEventListener('keydown',e=>{
+  if(keyMap[e.key]){keys[keyMap[e.key]]=true;e.preventDefault();}
+  if(e.key==='p'||e.key==='P'){pullSocks();}
+  if(e.key==='Enter'&&state.mode==='start'){startGame();}
+});
+window.addEventListener('keyup',e=>{ if(keyMap[e.key]){keys[keyMap[e.key]]=false;} });
+window.addEventListener('blur',()=>{keys.up=keys.down=keys.left=keys.right=false;});
+document.querySelectorAll('.pad button').forEach(btn=>{
+  const dir=btn.dataset.dir;
+  const on=e=>{e.preventDefault();keys[dir]=true; try{btn.setPointerCapture(e.pointerId);}catch(_){}};
+  const off=e=>{keys[dir]=false;};
+  btn.addEventListener('pointerdown',on);
+  btn.addEventListener('pointerup',off);
+  btn.addEventListener('pointercancel',off);
+  btn.addEventListener('pointerleave',off);
+  btn.addEventListener('contextmenu',e=>e.preventDefault());
+});
+document.getElementById('socksBtn').addEventListener('click',()=>pullSocks());
+document.getElementById('startBtn').addEventListener('click',()=>startGame());
+document.getElementById('restartBtn').addEventListener('click',()=>{resetGame();startGame();});
+document.getElementById('ttBtn').addEventListener('click',()=>{document.getElementById('ttPanel').hidden=false;});
+document.getElementById('ttClose').addEventListener('click',()=>{document.getElementById('ttPanel').hidden=true;});
+
+function startGame(){
+  if(state.mode==='expelled') resetGame();
+  state.mode='play';
+  document.getElementById('start').hidden=true;
+  document.getElementById('expelled').hidden=true;
+  notice('Good morning! Breakfast is at 7:30 am in the Dining Hall.');
+}
+function pullSocks(){
+  if(state.mode!=='play') return;
+  if(player.socksDown){
+    player.socksDown=false; player.downFor=0; player.sockMarked=false;
+    player.sockTimer=18+Math.random()*10;
+    notice('Socks pulled up. Well done.');
+  }
+  updateHud();
+}
+
+/* ===================== Rules ===================== */
+const SOCK_DOWN_LIMIT=9;     // real seconds socks may stay down
+const SHOWER_LIMIT=14;       // real seconds allowed in the showers
+function addMark(reason){
+  if(state.mode!=='play') return;
+  state.marks++;
+  state.markLog.push(reason);
+  state.banner={title:'Order mark from the Matron', text:reason, count:state.marks};
+  state.bannerT=5.5;
+  matron.bubble='Order mark!'; matron.bubbleT=4;
+  updateHud();
+  if(state.marks>=5) expel();
+}
+function expel(){
+  state.mode='expelled';
+  keys.up=keys.down=keys.left=keys.right=false;
+  const ol=document.getElementById('expelList'); ol.innerHTML='';
+  state.markLog.forEach(r=>{const li=document.createElement('li');li.textContent=r;ol.appendChild(li);});
+  document.getElementById('expelled').hidden=false;
+  drawExpelArt();
+}
+function notice(text){ state.notices.push({text,t:4.5}); if(state.notices.length>3) state.notices.shift(); }
+
+function currentEvent(){
+  for(const e of EVENTS){ if(state.time>=e.start-30 && state.time<e.end) return e; }
+  return null;
+}
+function nextEvent(){
+  for(const e of EVENTS){ if(state.time<e.bell) return e; }
+  return null;
+}
+
+function updateRules(dt){
+  const here=roomAt(player.x,player.y);
+  // attendance and lateness
+  for(const e of EVENTS){
+    if(state.time>=e.start-20 && state.time<=e.bell && here===e.room) {
+      if(!state.attendance[e.id]){ state.attendance[e.id]=true; notice('On time for '+e.label.toLowerCase()+'.'); }
+    }
+    if(state.time>=e.bell && !state.marked[e.id]){
+      state.marked[e.id]=true;
+      if(!state.attendance[e.id]){
+        const lateWord = e.label.indexOf('class')>=0 ? 'class' : e.label.toLowerCase();
+        addMark('Late for '+lateWord);
+      }
+    }
+  }
+  // shower
+  if(here==='showers'){
+    state.showerTime+=dt;
+    if(state.showerTime>SHOWER_LIMIT && !state.showerMarked){ state.showerMarked=true; addMark('Too long in the shower'); }
+  }else if(state.showerTime>0){
+    state.showerTime=0; state.showerMarked=false;
+  }
+  // socks
+  if(!player.socksDown){
+    player.sockTimer-=dt;
+    if(player.sockTimer<=0){ player.socksDown=true; player.downFor=0; player.sockMarked=false; notice('Your socks have slipped down! Pull them up.'); }
+  }else{
+    player.downFor+=dt;
+    if(player.downFor>SOCK_DOWN_LIMIT && !player.sockMarked){ player.sockMarked=true; addMark('Socks not pulled up'); }
+  }
+  // day end
+  if(state.time>=DAY_END){
+    state.day++; state.time=DAY_START;
+    state.attendance={}; state.marked={};
+    player.x=560; player.y=470;
+    friends[0].x=470; friends[0].y=420; friends[1].x=650; friends[1].y=420; friends[2].x=455; friends[2].y=520; friends[3].x=665; friends[3].y=520;
+    notice('A new day at Tadpole Terrace. Day '+state.day+'.');
+  }
+}
+
+/* ===================== Movement ===================== */
+function blocked(x,y,r){
+  for(const w of solids){
+    const cx=Math.max(w.x,Math.min(x,w.x+w.w)), cy=Math.max(w.y,Math.min(y,w.y+w.h));
+    const dx=x-cx, dy=y-cy;
+    if(dx*dx+dy*dy < r*r*0.8) return true;
+  }
+  return false;
+}
+function moveBody(b,dx,dy,dist){
+  const len=Math.hypot(dx,dy); if(len<0.0001) return 0;
+  const mx=dx/len*dist, my=dy/len*dist;
+  let moved=0;
+  if(!blocked(b.x+mx,b.y,b.r)){b.x+=mx;moved+=Math.abs(mx);}
+  if(!blocked(b.x,b.y+my,b.r)){b.y+=my;moved+=Math.abs(my);}
+  if(Math.abs(dx)>0.1) b.facing=dx>0?1:-1;
+  return moved;
+}
+
+/* grid pathfinding for the Matron and other frogs */
+const CELL=40;
+const GW=Math.ceil(WORLD_W/CELL), GH=Math.ceil(WORLD_H/CELL);
+const walk=new Uint8Array(GW*GH);
+for(let gy=0;gy<GH;gy++)for(let gx=0;gx<GW;gx++){
+  walk[gy*GW+gx]=blocked(gx*CELL+CELL/2,gy*CELL+CELL/2,24)?0:1;
+}
+function cellOf(x,y){return [Math.max(0,Math.min(GW-1,Math.floor(x/CELL))),Math.max(0,Math.min(GH-1,Math.floor(y/CELL)))];}
+function findPath(sx,sy,tx,ty){
+  let [ax,ay]=cellOf(sx,sy), [bx,by]=cellOf(tx,ty);
+  const start=ay*GW+ax; let goal=by*GW+bx;
+  if(!walk[goal]){ // find nearest walkable
+    let best=-1,bd=1e9;
+    for(let r=1;r<6&&best<0;r++)for(let yy=by-r;yy<=by+r;yy++)for(let xx=bx-r;xx<=bx+r;xx++){
+      if(xx<0||yy<0||xx>=GW||yy>=GH)continue; const i=yy*GW+xx; if(!walk[i])continue;
+      const d=(xx-bx)**2+(yy-by)**2; if(d<bd){bd=d;best=i;}
+    }
+    if(best<0) return null; goal=best;
+  }
+  const prev=new Int32Array(GW*GH).fill(-1);
+  const q=[start]; prev[start]=start;
+  for(let h=0;h<q.length;h++){
+    const c=q[h]; if(c===goal) break;
+    const cx=c%GW, cy=(c-cx)/GW;
+    const nb=[[cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]];
+    for(const [nx,ny] of nb){
+      if(nx<0||ny<0||nx>=GW||ny>=GH)continue;
+      const n=ny*GW+nx; if(!walk[n]||prev[n]!==-1)continue;
+      prev[n]=c; q.push(n);
+    }
+  }
+  if(prev[goal]===-1) return null;
+  const path=[]; let c=goal;
+  while(c!==start){ const cx=c%GW, cy=(c-cx)/GW; path.push([cx*CELL+CELL/2,cy*CELL+CELL/2]); c=prev[c]; }
+  path.reverse();
+  path.push([tx,ty]);
+  return path;
+}
+function goTo(b,tx,ty){ b.path=findPath(b.x,b.y,tx,ty); b.tx=tx; b.ty=ty; }
+function followPath(b,dt){
+  if(!b.path||!b.path.length){ b.moving=false; return true; }
+  const [tx,ty]=b.path[0];
+  const dx=tx-b.x, dy=ty-b.y, d=Math.hypot(dx,dy);
+  if(d<6){ b.path.shift(); return b.path.length===0; }
+  const step=Math.min(d,b.speed*dt);
+  const moved=moveBody(b,dx,dy,step);
+  b.moving=true;
+  if(moved<step*0.2){ b.stuck=(b.stuck||0)+dt; if(b.stuck>0.6){ b.stuck=0; b.path=findPath(b.x,b.y,b.tx,b.ty); if(b.path&&b.path.length>1) b.path.shift(); } }
+  return false;
+}
+
+// Where students should be, based on the timetable
+function studentTargetRoom(){
+  const t=state.time;
+  for(const e of EVENTS){ if(t>=e.start-25 && t<e.end) return e.room; }
+  return null;
+}
+const SPOTS={
+  dorm:[[300,300],[760,300],[300,520],[780,520],[540,330]],
+  dining:[[260,1430],[470,1430],[700,1430],[260,1640],[700,1640],[470,1660]],
+  classroom:[[1240,1560],[1400,1600],[1560,1560],[1240,1680],[1600,1680]],
+  showers:[[1700,300],[2300,300],[1700,520]],
+  library:[[2060,1450],[2360,1450],[2200,1650]],
+  grounds:[[1250,900],[700,930],[1800,930],[1250,1000],[400,950],[2200,950],[1000,880],[1600,1050]],
+};
+function pickSpot(room,seed){
+  const list=SPOTS[room]||SPOTS.grounds;
+  return list[Math.floor(Math.random()*list.length)];
+}
+function updateStudents(dt){
+  const target=studentTargetRoom();
+  const all=friends.concat(others);
+  for(const f of all){
+    f.wait-=dt;
+    const arrived=followPath(f,dt);
+    if(arrived){
+      f.moving=false;
+      if(f.wait<=0){
+        let room;
+        if(target) room=target;
+        else { const opts=['grounds','grounds','dorm','library','dorm']; room=opts[Math.floor(Math.random()*opts.length)]; }
+        // friends linger near the player early in the morning
+        if(friends.includes(f) && state.time<7*60+20) room='dorm';
+        const spot=pickSpot(room);
+        goTo(f,spot[0]+(Math.random()*40-20),spot[1]+(Math.random()*30-15));
+        f.wait=3+Math.random()*5;
+      }
+    }
+  }
+}
+function updateMatron(dt){
+  const arrived=followPath(matron,dt);
+  if(arrived){
+    matron.moving=false;
+    matron.pause=(matron.pause||0)+dt;
+    if(matron.pause>1.2){
+      matron.pause=0;
+      matron.route=(matron.route+1)%matron.waypoints.length;
+      const wp=matron.waypoints[matron.route];
+      goTo(matron,wp[0],wp[1]);
+    }
+  }
+  if(matron.bubbleT>0) matron.bubbleT-=dt;
+}
+function updateTeacher(dt){
+  // Ms Coraina stays in her classroom, pacing by the blackboard.
+  teacher.pace=(teacher.pace||0)+dt;
+  const tx=1440+Math.sin(teacher.pace*0.35)*110;
+  const dx=tx-teacher.x;
+  if(Math.abs(dx)>3){ moveBody(teacher,dx,0,Math.min(Math.abs(dx),teacher.speed*dt)); teacher.moving=true; } else teacher.moving=false;
+}
+
+/* ===================== Update ===================== */
+function update(dt){
+  if(state.mode!=='play') return;
+  state.elapsed+=dt;
+  state.time+=dt*TIME_RATE;
+  let dx=(keys.right?1:0)-(keys.left?1:0), dy=(keys.down?1:0)-(keys.up?1:0);
+  if(dx||dy){ moveBody(player,dx,dy,player.speed*dt/Math.hypot(dx,dy)*Math.hypot(dx,dy)); player.moving=true; player.walk=(player.walk||0)+dt*10; }
+  else player.moving=false;
+  updateStudents(dt);
+  updateMatron(dt);
+  updateTeacher(dt);
+  updateRules(dt);
+  for(const n of state.notices) n.t-=dt;
+  state.notices=state.notices.filter(n=>n.t>0);
+  if(state.bannerT>0){ state.bannerT-=dt; if(state.bannerT<=0) state.banner=null; }
+  followCamera();
+  updateHud();
+}
+
+/* ===================== Canvas ===================== */
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+let viewW=800, viewH=600, dpr=1;
+function resize(){
+  const rect=canvas.getBoundingClientRect();
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  viewW=Math.max(200,rect.width); viewH=Math.max(200,rect.height);
+  canvas.width=Math.round(viewW*dpr); canvas.height=Math.round(viewH*dpr);
+}
+window.addEventListener('resize',resize);
+function followCamera(){
+  const tx=player.x-viewW/2, ty=player.y-viewH/2+10;
+  state.camX+=(tx-state.camX)*0.18; state.camY+=(ty-state.camY)*0.18;
+  clampCam();
+}
+function clampCam(){
+  state.camX=WORLD_W<=viewW?(WORLD_W-viewW)/2:Math.max(0,Math.min(WORLD_W-viewW,state.camX));
+  state.camY=WORLD_H<=viewH?(WORLD_H-viewH)/2:Math.max(0,Math.min(WORLD_H-viewH,state.camY));
+}
+function snapCamera(){ state.camX=player.x-viewW/2; state.camY=player.y-viewH/2+10; clampCam(); }
+
+/* frog drawing helpers, matching Hopping Frogs */
+function frogShade(hex,amount){
+  const n=parseInt(hex.slice(1),16);
+  const to=amount>0?255:0, mix=Math.abs(amount);
+  const c=v=>Math.round(v+(to-v)*mix);
+  return 'rgb('+c(n>>16)+','+c((n>>8)&255)+','+c(n&255)+')';
+}
+function frogOval(c,x,y,rx,ry,fill,angle=0){
+  c.fillStyle=fill; c.beginPath(); c.ellipse(x,y,rx,ry,angle,0,Math.PI*2); c.fill();
+}
+function frogVolume(c,x,y,r,color){
+  const g=c.createRadialGradient(x-r*.33,y-r*.43,r*.04,x,y,r);
+  g.addColorStop(0,frogShade(color,.66));
+  g.addColorStop(.47,frogShade(color,.14));
+  g.addColorStop(.77,color);
+  g.addColorStop(1,frogShade(color,-.49));
+  return g;
+}
+
+/*
+  Draw a Hopping Frogs style frog.
+  opt: {tadpole, bow, uniform:'student'|'matron'|'teacher', socksDown, t, scale, label, sub}
+*/
+function drawCharacter(c,x,y,ch,opt){
+  opt=opt||{};
+  const r=ch.r*(opt.scale||1);
+  const skin=ch.color, dark=frogShade(skin,-.54);
+  const t=opt.t||0;
+  const kick=ch.moving?0.3+0.25*Math.sin((ch.walk||t*7)+ch.phase):0.22;
+  c.save();
+  c.translate(x,y);
+  // shadow
+  c.save(); c.translate(1,r*.82); c.scale(1,.36);
+  frogOval(c,0,0,r*1.25,r*1.25,'rgba(11,44,40,.28)');
+  c.restore();
+  // tadpole tail, behind the body
+  if(opt.tadpole){
+    const wag=Math.sin(t*5+ch.phase)*r*.22;
+    c.save();
+    c.translate(r*.55,r*.45);
+    c.beginPath();
+    c.moveTo(0,-r*.18);
+    c.quadraticCurveTo(r*.9,r*.1+wag,r*1.55,r*.55+wag*1.4);
+    c.quadraticCurveTo(r*1.15,r*.95+wag,r*.55,r*.55);
+    c.quadraticCurveTo(r*.25,r*.35,0,r*.22);
+    c.closePath();
+    c.fillStyle=dark; c.fill();
+    c.beginPath();
+    c.moveTo(r*.04,-r*.1);
+    c.quadraticCurveTo(r*.85,r*.16+wag,r*1.42,r*.55+wag*1.4);
+    c.quadraticCurveTo(r*1.08,r*.86+wag,r*.55,r*.48);
+    c.quadraticCurveTo(r*.25,r*.3,r*.04,r*.15);
+    c.closePath();
+    c.fillStyle=frogShade(skin,.18); c.globalAlpha=.92; c.fill(); c.globalAlpha=1;
+    // tail fin ridge
+    c.strokeStyle=frogShade(skin,-.25); c.lineWidth=Math.max(1,r*.05);
+    c.beginPath(); c.moveTo(r*.15,r*.02); c.quadraticCurveTo(r*.8,r*.3+wag,r*1.35,r*.56+wag*1.4); c.stroke();
+    c.restore();
+  }
+  // legs and feet
+  for(const side of [-1,1]){
+    const hx=side*r*(.83+.12*kick), hy=r*(.29-.43*kick);
+    const fx=side*r*(.66+.31*kick), fy=r*(.73-.61*kick);
+    frogOval(c,hx,hy,r*.43,r*.27,dark,-side*.56);
+    frogOval(c,hx,hy-r*.035,r*.395,r*.235,frogVolume(c,hx,hy,r*.46,skin),-side*.56);
+    for(let toe=-1;toe<=1;toe++){
+      frogOval(c,fx+toe*r*.108,fy+Math.abs(toe)*r*.014,r*.087,r*.15,frogShade(skin,-.17),side*.32+toe*.2);
+    }
+    if(opt.tadpole){
+      // school socks on the feet
+      const down=opt.socksDown;
+      if(!down){
+        frogOval(c,fx,fy-r*.02,r*.2,r*.2,'#fbfbf6');
+        frogOval(c,side*r*.95,hy+r*.2,r*.17,r*.2,'#fbfbf6',-side*.3);
+        c.strokeStyle='#2f5d8a'; c.lineWidth=Math.max(1.2,r*.06);
+        c.beginPath(); c.moveTo(side*r*.8,hy+r*.08); c.lineTo(side*r*1.1,hy+r*.2); c.stroke();
+      }else{
+        // slipped down and bunched around the toes
+        frogOval(c,fx,fy+r*.1,r*.21,r*.1,'#fbfbf6');
+        frogOval(c,fx,fy+r*.15,r*.2,r*.06,'#d9dde6');
+      }
+    }
+  }
+  // body
+  frogOval(c,0,r*.09,r*.94,r*.63,dark);
+  frogOval(c,0,r*.06,r*.90,r*.60,frogVolume(c,0,r*.08,r*.96,skin));
+  frogOval(c,0,r*.35,r*.55,r*.27,frogVolume(c,0,r*.32,r*.62,'#e7eab2'));
+  // uniform
+  if(opt.uniform==='student'){
+    // navy pinafore with a white collar
+    c.fillStyle='#2f4a7a';
+    c.beginPath();
+    c.moveTo(-r*.46,r*.02); c.lineTo(r*.46,r*.02);
+    c.quadraticCurveTo(r*.66,r*.36,r*.5,r*.6);
+    c.quadraticCurveTo(0,r*.74,-r*.5,r*.6);
+    c.quadraticCurveTo(-r*.66,r*.36,-r*.46,r*.02);
+    c.closePath(); c.fill();
+    c.fillStyle='#3d5f96';
+    c.beginPath(); c.moveTo(-r*.2,r*.06); c.lineTo(r*.2,r*.06); c.lineTo(r*.26,r*.5); c.lineTo(-r*.26,r*.5); c.closePath(); c.fill();
+    // white blouse collar
+    c.fillStyle='#fffdf4';
+    c.beginPath(); c.moveTo(-r*.34,-r*.02); c.lineTo(-r*.05,r*.14); c.lineTo(-r*.3,r*.2); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(r*.34,-r*.02); c.lineTo(r*.05,r*.14); c.lineTo(r*.3,r*.2); c.closePath(); c.fill();
+    // gold school badge
+    frogOval(c,r*.3,r*.34,r*.07,r*.08,'#ffdb70');
+  }else if(opt.uniform==='matron'){
+    // white apron
+    c.fillStyle='#f8f8f4';
+    c.beginPath();
+    c.moveTo(-r*.34,r*.0); c.lineTo(r*.34,r*.0);
+    c.quadraticCurveTo(r*.6,r*.36,r*.5,r*.64);
+    c.quadraticCurveTo(0,r*.78,-r*.5,r*.64);
+    c.quadraticCurveTo(-r*.6,r*.36,-r*.34,r*.0);
+    c.closePath(); c.fill();
+    c.strokeStyle='#c9d3d6'; c.lineWidth=Math.max(1,r*.04); c.stroke();
+    c.fillStyle='#e3eaec'; c.fillRect(-r*.3,r*.36,r*.6,r*.05);
+    // apron straps
+    c.strokeStyle='#f8f8f4'; c.lineWidth=r*.09;
+    c.beginPath(); c.moveTo(-r*.26,r*.02); c.lineTo(-r*.34,-r*.2); c.moveTo(r*.26,r*.02); c.lineTo(r*.34,-r*.2); c.stroke();
+  }else if(opt.uniform==='teacher'){
+    // plum cardigan and cream blouse
+    c.fillStyle='#6d4a7d';
+    c.beginPath();
+    c.moveTo(-r*.5,r*.0); c.lineTo(-r*.16,r*.0); c.lineTo(-r*.1,r*.66); c.quadraticCurveTo(-r*.4,r*.72,-r*.56,r*.58); c.quadraticCurveTo(-r*.66,r*.3,-r*.5,r*.0);
+    c.closePath(); c.fill();
+    c.beginPath();
+    c.moveTo(r*.5,r*.0); c.lineTo(r*.16,r*.0); c.lineTo(r*.1,r*.66); c.quadraticCurveTo(r*.4,r*.72,r*.56,r*.58); c.quadraticCurveTo(r*.66,r*.3,r*.5,r*.0);
+    c.closePath(); c.fill();
+    c.fillStyle='#fff6dc';
+    c.beginPath(); c.moveTo(-r*.17,r*.0); c.lineTo(r*.17,r*.0); c.lineTo(r*.12,r*.62); c.lineTo(-r*.12,r*.62); c.closePath(); c.fill();
+    // brooch
+    frogOval(c,0,r*.1,r*.06,r*.06,'#e7b84b');
+  }
+  // hands
+  for(const side of [-1,1]){
+    const handX=side*r*(.43+.13*kick), handY=r*(.59-.28*kick);
+    frogOval(c,handX,handY,r*.19,r*.11,frogVolume(c,handX,handY,r*.21,skin),side*.28);
+  }
+  // eyes
+  for(const side of [-1,1]){
+    const ex=side*r*.41, ey=-r*.39;
+    frogOval(c,ex,ey,r*.36,r*.38,dark);
+    frogOval(c,ex,ey-r*.018,r*.33,r*.35,frogVolume(c,ex,ey,r*.4,skin));
+    frogOval(c,ex,ey-r*.026,r*.223,r*.243,frogVolume(c,ex,ey,r*.254,'#ffffed'));
+    frogOval(c,ex+r*.027,ey,r*.129,r*.153,'#16392e');
+    frogOval(c,ex-r*.017,ey-r*.064,r*.043,r*.048,'#fff');
+    if(opt.uniform==='teacher'||opt.uniform==='matron'){
+      c.strokeStyle=opt.uniform==='teacher'?'#3b2a4a':'#5b4a3a'; c.lineWidth=Math.max(1.2,r*.055);
+      c.beginPath(); c.ellipse(ex,ey-r*.01,r*.29,r*.3,0,0,Math.PI*2); c.stroke();
+    }
+  }
+  if(opt.uniform==='teacher'||opt.uniform==='matron'){
+    c.strokeStyle=opt.uniform==='teacher'?'#3b2a4a':'#5b4a3a'; c.lineWidth=Math.max(1.2,r*.055);
+    c.beginPath(); c.moveTo(-r*.12,-r*.4); c.lineTo(r*.12,-r*.4); c.stroke();
+  }
+  // smile
+  c.strokeStyle=dark; c.lineWidth=Math.max(1.45,r*.078); c.lineCap='round';
+  c.beginPath(); c.moveTo(-r*.38,r*.15); c.quadraticCurveTo(0,r*.40,r*.38,r*.15); c.stroke();
+  frogOval(c,-r*.59,r*.12,r*.11,r*.052,'rgba(255,248,213,.31)',-.24);
+  frogOval(c,r*.59,r*.12,r*.11,r*.052,'rgba(255,248,213,.27)',.24);
+  // eyelashes for the girls
+  if(opt.tadpole||opt.girl){
+    c.strokeStyle=dark; c.lineWidth=Math.max(1,r*.045);
+    for(const side of [-1,1]){
+      const ex=side*r*.41, ey=-r*.39;
+      c.beginPath();
+      c.moveTo(ex+side*r*.26,ey-r*.2); c.lineTo(ex+side*r*.38,ey-r*.32);
+      c.moveTo(ex+side*r*.16,ey-r*.3); c.lineTo(ex+side*r*.22,ey-r*.44);
+      c.stroke();
+    }
+  }
+  // hair bow for girl tadpoles
+  if(opt.bow){
+    const bx=r*.5, by=-r*.78;
+    c.fillStyle=opt.bowColor||'#d8456a';
+    c.beginPath(); c.moveTo(bx,by); c.lineTo(bx-r*.34,by-r*.2); c.lineTo(bx-r*.32,by+r*.2); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(bx,by); c.lineTo(bx+r*.34,by-r*.2); c.lineTo(bx+r*.32,by+r*.2); c.closePath(); c.fill();
+    frogOval(c,bx,by,r*.1,r*.1,'#f28aa4');
+  }
+  // Matron's white cleaning cap
+  if(opt.uniform==='matron'){
+    c.save();
+    c.translate(0,-r*.72);
+    c.fillStyle='#d5dcde';
+    c.beginPath(); c.ellipse(0,r*.02,r*.78,r*.34,0,Math.PI,Math.PI*2); c.fill();
+    c.fillStyle='#ffffff';
+    c.beginPath();
+    c.moveTo(-r*.72,r*.02);
+    c.quadraticCurveTo(-r*.86,-r*.5,-r*.36,-r*.56);
+    c.quadraticCurveTo(0,-r*.78,r*.36,-r*.56);
+    c.quadraticCurveTo(r*.86,-r*.5,r*.72,r*.02);
+    c.quadraticCurveTo(0,r*.2,-r*.72,r*.02);
+    c.closePath(); c.fill();
+    c.strokeStyle='#b9c6c9'; c.lineWidth=Math.max(1,r*.045); c.stroke();
+    // frill folds
+    c.strokeStyle='#e2e9ea'; c.lineWidth=Math.max(1,r*.04);
+    for(const fx of [-.45,-.22,0,.22,.45]){ c.beginPath(); c.moveTo(fx*r,-r*.5+Math.abs(fx)*r*.2); c.quadraticCurveTo(fx*r*1.25,-r*.25,fx*r*1.45,-r*.02); c.stroke(); }
+    // band
+    c.fillStyle='#eef3f4';
+    c.beginPath(); c.ellipse(0,r*.0,r*.74,r*.1,0,0,Math.PI); c.fill();
+    c.strokeStyle='#c3ced1'; c.stroke();
+    c.restore();
+  }
+  c.restore();
+  // name label
+  if(opt.label){
+    c.save();
+    c.font='bold '+Math.round(Math.max(12,r*.62))+'px system-ui, sans-serif';
+    c.textAlign='center'; c.textBaseline='middle';
+    const ly=y+r+16;
+    const w=c.measureText(opt.label).width+12;
+    c.fillStyle=opt.labelBg||'rgba(255,253,240,.88)';
+    c.beginPath(); c.roundRect(x-w/2,ly-10,w,20,10); c.fill();
+    c.fillStyle=opt.labelColor||'#173b31';
+    c.fillText(opt.label,x,ly+1);
+    c.restore();
+  }
+}
+
+/* ===================== Scenery ===================== */
+function drawWater(camX,camY){
+  const g=ctx.createLinearGradient(0,0,0,viewH);
+  g.addColorStop(0,'#5cc0c4'); g.addColorStop(1,'#2f8f9e');
+  ctx.fillStyle=g; ctx.fillRect(0,0,viewW,viewH);
+  // ripple pattern
+  ctx.strokeStyle='rgba(220,255,248,.22)'; ctx.lineWidth=2;
+  const step=90;
+  const sx=Math.floor(camX/step)*step, sy=Math.floor(camY/step)*step;
+  for(let y=sy;y<camY+viewH+step;y+=step){
+    for(let x=sx;x<camX+viewW+step;x+=step){
+      const ox=(Math.floor(y/step)%2)*step/2;
+      ctx.beginPath(); ctx.ellipse(x+ox-camX+(y%180?12:0),y-camY,18,7,.3,0,Math.PI*2); ctx.stroke();
+    }
+  }
+}
+function lilyPad(x,y,s,rot,flower){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(rot);
+  frogOval(ctx,2,3,s,s*.78,'rgba(10,60,60,.25)');
+  frogOval(ctx,0,0,s,s*.78,'#3f9a55');
+  frogOval(ctx,-s*.1,-s*.08,s*.82,s*.6,'#5cb868');
+  ctx.fillStyle='#4cb6c1';
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(s*1.02,-s*.2); ctx.lineTo(s*1.02,s*.2); ctx.closePath(); ctx.fill();
+  if(flower){
+    for(let i=0;i<6;i++){ const a=i*Math.PI/3; frogOval(ctx,Math.cos(a)*s*.2,-s*.1+Math.sin(a)*s*.16,s*.16,s*.09,'#f7b6cf',a); }
+    frogOval(ctx,0,-s*.1,s*.09,s*.08,'#ffe27a');
+  }
+  ctx.restore();
+}
+const pads=[];
+(function(){
+  let seed=7;
+  const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
+  for(let i=0;i<70;i++){
+    const x=60+rnd()*(WORLD_W-120), y=60+rnd()*(WORLD_H-120);
+    if(roomAt(x,y)!=='grounds') continue;
+    pads.push({x,y,s:22+rnd()*22,rot:rnd()*6,flower:rnd()<.3});
+  }
+})();
+function reeds(x,y,n){
+  ctx.save(); ctx.translate(x,y);
+  for(let i=0;i<n;i++){
+    const ox=i*9-n*4;
+    ctx.strokeStyle=i%2?'#3d8a45':'#2f7239'; ctx.lineWidth=4; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(ox,10); ctx.quadraticCurveTo(ox+4,-30,ox-2,-64-(i%3)*8); ctx.stroke();
+    if(i%2===0){ frogOval(ctx,ox-2,-70-(i%3)*8,4,12,'#7a5230'); }
+  }
+  ctx.restore();
+}
+function drawBoardwalks(camX,camY){
+  const walks=[
+    {x:470,y:700,w:100,h:500},
+    {x:1440,y:700,w:0,h:0},
+    {x:120,y:880,w:2360,h:90},
+    {x:1970,y:700,w:100,h:200},
+    {x:1390,y:960,w:100,h:240},
+    {x:2160,y:960,w:100,h:240},
+    {x:470,y:700,w:100,h:200},
+  ];
+  for(const w of walks){
+    if(w.w===0) continue;
+    ctx.fillStyle='#8a6239'; ctx.fillRect(w.x-camX-4,w.y-camY-4,w.w+8,w.h+8);
+    ctx.fillStyle='#c49a62'; ctx.fillRect(w.x-camX,w.y-camY,w.w,w.h);
+    ctx.strokeStyle='rgba(110,74,38,.45)'; ctx.lineWidth=2;
+    if(w.w>w.h){ for(let x=w.x;x<w.x+w.w;x+=26){ ctx.beginPath(); ctx.moveTo(x-camX,w.y-camY); ctx.lineTo(x-camX,w.y+w.h-camY); ctx.stroke(); } }
+    else { for(let y=w.y;y<w.y+w.h;y+=26){ ctx.beginPath(); ctx.moveTo(w.x-camX,y-camY); ctx.lineTo(w.x+w.w-camX,y-camY); ctx.stroke(); } }
+  }
+}
+function drawRoom(r,camX,camY){
+  const x=r.x-camX, y=r.y-camY;
+  // outer stone edge
+  ctx.fillStyle='#6f8f86';
+  ctx.beginPath(); ctx.roundRect(x-8,y-8,r.w+16,r.h+16,18); ctx.fill();
+  ctx.fillStyle=r.floor; ctx.fillRect(x+T,y+T,r.w-2*T,r.h-2*T);
+  // floor boards
+  ctx.strokeStyle='rgba(120,90,50,.13)'; ctx.lineWidth=2;
+  for(let yy=y+T+30; yy<y+r.h-T; yy+=30){ ctx.beginPath(); ctx.moveTo(x+T,yy); ctx.lineTo(x+r.w-T,yy); ctx.stroke(); }
+  if(r.id==='showers'){
+    ctx.strokeStyle='rgba(70,120,140,.18)';
+    for(let xx=x+T+30; xx<x+r.w-T; xx+=30){ ctx.beginPath(); ctx.moveTo(xx,y+T); ctx.lineTo(xx,y+r.h-T); ctx.stroke(); }
+  }
+  // walls
+  ctx.fillStyle='#3f7d62';
+  for(const w of walls){
+    if(w.x+w.w<r.x-1||w.x>r.x+r.w+1||w.y+w.h<r.y-1||w.y>r.y+r.h+1) continue;
+    ctx.fillStyle='#3f7d62'; ctx.fillRect(w.x-camX,w.y-camY,w.w,w.h);
+    ctx.fillStyle='#6fb083'; ctx.fillRect(w.x-camX,w.y-camY,w.w,Math.min(7,w.h));
+  }
+  // door mat
+  const dy=r.door==='top'?r.y:r.y+r.h-T;
+  ctx.fillStyle='#b5563f';
+  ctx.fillRect(r.doorAt-r.doorW/2-camX+6, dy-camY+3, r.doorW-12, T-6);
+}
+function roomLabel(r,camX,camY){
+  const x=r.x+r.w/2-camX, y=r.y+T+26-camY;
+  ctx.save();
+  ctx.font='bold 22px system-ui, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  const w=ctx.measureText(r.name).width+28;
+  ctx.fillStyle='rgba(23,72,62,.82)'; ctx.beginPath(); ctx.roundRect(x-w/2,y-16,w,32,16); ctx.fill();
+  ctx.fillStyle='#fff8d8'; ctx.fillText(r.name,x,y+1);
+  ctx.restore();
+}
+function bed(x,y,blanket){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='rgba(40,30,20,.18)'; ctx.beginPath(); ctx.roundRect(-46,6,96,118,10); ctx.fill();
+  ctx.fillStyle='#8b5e3c'; ctx.beginPath(); ctx.roundRect(-48,-60,96,170,10); ctx.fill();
+  ctx.fillStyle='#fffaf0'; ctx.beginPath(); ctx.roundRect(-40,-52,80,154,8); ctx.fill();
+  ctx.fillStyle='#f4efe2'; ctx.beginPath(); ctx.roundRect(-32,-46,64,30,8); ctx.fill();
+  ctx.fillStyle=blanket; ctx.beginPath(); ctx.roundRect(-40,-6,80,108,8); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.25)'; ctx.fillRect(-40,10,80,6);
+  ctx.restore();
+}
+function table(x,y,w){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='rgba(40,30,20,.18)'; ctx.beginPath(); ctx.roundRect(-w/2+4,8,w,60,12); ctx.fill();
+  ctx.fillStyle='#9a6a3c'; ctx.beginPath(); ctx.roundRect(-w/2,-30,w,60,12); ctx.fill();
+  ctx.fillStyle='#c08a52'; ctx.beginPath(); ctx.roundRect(-w/2+6,-26,w-12,46,10); ctx.fill();
+  for(let i=-1;i<=1;i++){
+    const px=i*w*.3;
+    frogOval(ctx,px,-2,16,12,'#fffdf6');
+    frogOval(ctx,px,-2,9,6,'#f2c14e');
+    frogOval(ctx,px+24,-4,6,6,'#d8456a');
+  }
+  ctx.restore();
+}
+function desk(x,y){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='rgba(40,30,20,.16)'; ctx.beginPath(); ctx.roundRect(-36,4,76,40,8); ctx.fill();
+  ctx.fillStyle='#a8743f'; ctx.beginPath(); ctx.roundRect(-38,-20,76,40,8); ctx.fill();
+  ctx.fillStyle='#fffdf4'; ctx.fillRect(-22,-12,30,20);
+  ctx.strokeStyle='#8aa0b8'; ctx.lineWidth=1; for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(-19,-7+i*6);ctx.lineTo(5,-7+i*6);ctx.stroke();}
+  ctx.fillStyle='#e7b84b'; ctx.fillRect(14,-10,4,22);
+  ctx.restore();
+}
+function showerStall(x,y,t){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='#e8f4f7'; ctx.beginPath(); ctx.roundRect(-70,-80,140,170,12); ctx.fill();
+  ctx.strokeStyle='#7aa7b8'; ctx.lineWidth=5; ctx.strokeRect(-70,-80,140,170);
+  ctx.fillStyle='#9fb9c2'; ctx.fillRect(-6,-76,12,18);
+  frogOval(ctx,0,-52,20,7,'#b7c9cf');
+  ctx.strokeStyle='rgba(90,170,210,.75)'; ctx.lineWidth=2;
+  for(let i=-2;i<=2;i++){
+    const off=((t*120+i*13)%40);
+    ctx.beginPath(); ctx.moveTo(i*8,-46); ctx.lineTo(i*10,-46+off+30); ctx.stroke();
+  }
+  ctx.fillStyle='rgba(120,190,215,.35)'; ctx.beginPath(); ctx.ellipse(0,70,50,12,0,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function bookshelf(x,y){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='#7a5230'; ctx.fillRect(-70,-50,140,100);
+  const cols=['#c9564a','#e7b84b','#3d6fa8','#5b9a5a','#8b6bb0','#d98a4a'];
+  for(let row=0;row<2;row++){
+    ctx.fillStyle='#5e3d22'; ctx.fillRect(-66,-6+row*44,132,6);
+    for(let i=0;i<9;i++){ ctx.fillStyle=cols[(i+row)%cols.length]; ctx.fillRect(-62+i*14,-42+row*44,10,36); }
+  }
+  ctx.restore();
+}
+function blackboard(x,y){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='#8b5e3c'; ctx.beginPath(); ctx.roundRect(-190,-46,380,92,8); ctx.fill();
+  ctx.fillStyle='#23483a'; ctx.fillRect(-178,-36,356,72);
+  ctx.fillStyle='#eaf5e6'; ctx.font='bold 22px system-ui, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('Tadpole Terrace  -  Pond Studies',0,-12);
+  ctx.font='18px system-ui, sans-serif';
+  ctx.fillText('Ms Coraina',0,16);
+  ctx.restore();
+}
+function drawFurniture(camX,camY,t){
+  // dormitory beds
+  const blankets=['#e993a5','#8b78cb','#ed8c52','#a7bd4b','#3c9b68'];
+  [200,370,700,870].forEach((bx,i)=>bed(bx-camX,250-camY,blankets[i]));
+  bed(200-camX,560-camY,'#58a6d8'); bed(880-camX,560-camY,'#db7cba');
+  // showers
+  [1680,1900,2120,2340].forEach(sx=>showerStall(sx-camX,250-camY,t));
+  // dining
+  table(270-camX,1420-camY,240); table(700-camX,1420-camY,240);
+  table(270-camX,1640-camY,240); table(700-camX,1640-camY,240);
+  // classroom blackboard and desks
+  blackboard(1440-camX,1284-camY);
+  [1200,1360,1520,1680].forEach(dx=>{ desk(dx-camX,1540-camY); desk(dx-camX,1680-camY); });
+  // library
+  bookshelf(2030-camX,1290-camY); bookshelf(2390-camX,1290-camY);
+  table(2210-camX,1560-camY,200);
+}
+function drawGroundsDecor(camX,camY){
+  for(const p of pads){
+    if(p.x<camX-60||p.x>camX+viewW+60||p.y<camY-60||p.y>camY+viewH+60) continue;
+    lilyPad(p.x-camX,p.y-camY,p.s,p.rot,p.flower);
+  }
+  const reedSpots=[[60,760],[60,1120],[2540,760],[2540,1120],[1180,60],[1300,1840],[700,1840],[2000,60],[1100,760],[1500,1120]];
+  for(const [x,y] of reedSpots) reeds(x-camX,y-camY,5);
+  // pond school sign on the grounds
+  ctx.save(); ctx.translate(1250-camX,800-camY);
+  ctx.fillStyle='#7a5230'; ctx.fillRect(-6,0,12,60);
+  ctx.fillStyle='#f4e3b2'; ctx.beginPath(); ctx.roundRect(-120,-40,240,50,10); ctx.fill();
+  ctx.strokeStyle='#7a5230'; ctx.lineWidth=4; ctx.stroke();
+  ctx.fillStyle='#17483e'; ctx.font='bold 20px system-ui, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('Tadpole Terrace',0,-22);
+  ctx.font='bold 13px system-ui, sans-serif'; ctx.fillText('Pond Boarding School',0,-4);
+  ctx.restore();
+}
+
+/* ===================== HUD drawing on canvas ===================== */
+function drawObjective(){
+  const e=currentEvent();
+  const nx=nextEvent();
+  let line1, line2='';
+  if(e && state.time<e.start && state.time<e.bell){
+    line1=(state.time<e.start-20?'Coming up: ':'')+e.label+' at '+fmtTime(e.start)+' in the '+e.place;
+    line2='Be there before the bell at '+fmtTime(e.bell)+' ('+Math.ceil(e.bell-state.time)+' min)';
+  }else if(e && state.time<e.bell){
+    const left=Math.max(0,e.bell-state.time);
+    line1=e.label+' now, in the '+e.place;
+    line2=state.attendance[e.id]?'You are there on time.':'Be there before the bell at '+fmtTime(e.bell)+' ('+Math.ceil(left)+' min)';
+  }else if(e){
+    line1=e.label+' in the '+e.place+' until '+fmtTime(e.end);
+    line2=nx? 'Next: '+nx.label+' at '+fmtTime(nx.start):'';
+  }else if(nx){
+    line1='Next: '+nx.label+' at '+fmtTime(nx.start)+' in the '+nx.place;
+    line2='Bell at '+fmtTime(nx.bell);
+  }else{
+    line1='Free time until lights out at 7:30 pm';
+  }
+  const here=roomAt(player.x,player.y);
+  ctx.save();
+  const narrow=viewW<620;
+  ctx.font='bold '+(narrow?13:15)+'px system-ui, sans-serif';
+  const w=Math.min(viewW-16, Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width)+28);
+  const h=line2?46:28;
+  const x=8, y=8;
+  ctx.fillStyle='rgba(255,253,240,.92)'; ctx.beginPath(); ctx.roundRect(x,y,w,h,12); ctx.fill();
+  ctx.strokeStyle='#b9d6a4'; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle='#17483e'; ctx.textAlign='left'; ctx.textBaseline='middle';
+  ctx.fillText(line1,x+14,y+(line2?15:14),w-24);
+  if(line2){ ctx.font=(narrow?12:13)+'px system-ui, sans-serif'; ctx.fillStyle= (e&&state.time<e.bell&&!state.attendance[e.id])?'#a8322a':'#2d5d4d'; ctx.fillText(line2,x+14,y+32,w-24); }
+  let yy=y+h+6;
+  // shower timer
+  if(here==='showers'){
+    const left=Math.max(0,SHOWER_LIMIT-state.showerTime);
+    const txt='Shower time left: '+Math.ceil(left)+' s';
+    ctx.font='bold 13px system-ui, sans-serif';
+    const ww=ctx.measureText(txt).width+24;
+    ctx.fillStyle=left<5?'#ffe3d8':'rgba(255,253,240,.92)'; ctx.beginPath(); ctx.roundRect(x,yy,ww,26,12); ctx.fill();
+    ctx.strokeStyle='#7aa7b8'; ctx.stroke();
+    ctx.fillStyle='#17483e'; ctx.fillText(txt,x+12,yy+13);
+    yy+=32;
+  }
+  if(player.socksDown){
+    const left=Math.max(0,SOCK_DOWN_LIMIT-player.downFor);
+    const txt=player.sockMarked?'Socks are down. Pull them up!':'Socks are down! Pull them up in '+Math.ceil(left)+' s';
+    ctx.font='bold 13px system-ui, sans-serif';
+    const ww=ctx.measureText(txt).width+24;
+    ctx.fillStyle='#ffe3d8'; ctx.beginPath(); ctx.roundRect(x,yy,ww,26,12); ctx.fill();
+    ctx.strokeStyle='#d98a7a'; ctx.stroke();
+    ctx.fillStyle='#8d2a22'; ctx.fillText(txt,x+12,yy+13);
+    yy+=32;
+  }
+  // notices
+  ctx.font='13px system-ui, sans-serif';
+  for(const n of state.notices){
+    const ww=Math.min(viewW-16,ctx.measureText(n.text).width+24);
+    ctx.globalAlpha=Math.min(1,n.t);
+    ctx.fillStyle='rgba(23,72,62,.86)'; ctx.beginPath(); ctx.roundRect(x,yy,ww,24,12); ctx.fill();
+    ctx.fillStyle='#fff8d8'; ctx.fillText(n.text,x+12,yy+12,ww-20);
+    yy+=28;
+  }
+  ctx.globalAlpha=1;
+  ctx.restore();
+
+  // minimap
+  drawMinimap();
+}
+function drawMinimap(){
+  const mw=viewW<620?92:150, mh=mw*WORLD_H/WORLD_W;
+  const x=viewW-mw-8, y=viewW<620?viewH-mh-8:8, s=mw/WORLD_W;
+  ctx.save();
+  ctx.fillStyle='rgba(23,72,62,.78)'; ctx.beginPath(); ctx.roundRect(x-4,y-4,mw+8,mh+8,8); ctx.fill();
+  ctx.fillStyle='#4cb6c1'; ctx.fillRect(x,y,mw,mh);
+  for(const r of rooms){
+    ctx.fillStyle=r.floor; ctx.fillRect(x+r.x*s,y+r.y*s,r.w*s,r.h*s);
+  }
+  const dot=(b,col,rad)=>{ ctx.fillStyle=col; ctx.beginPath(); ctx.arc(x+b.x*s,y+b.y*s,rad,0,Math.PI*2); ctx.fill(); };
+  friends.concat(others).forEach(f=>dot(f,'#f4f1d8',2));
+  dot(teacher,'#6d4a7d',3);
+  dot(matron,'#ffffff',3.2);
+  dot(player,'#ffdb70',3.6);
+  ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1;
+  ctx.strokeRect(x+state.camX*s,y+state.camY*s,Math.min(viewW,WORLD_W)*s,Math.min(viewH,WORLD_H)*s);
+  ctx.restore();
+}
+function drawBanner(){
+  if(!state.banner) return;
+  const b=state.banner;
+  ctx.save();
+  const narrow=viewW<620;
+  const w=Math.min(viewW-24, narrow?330:460), h=narrow?78:86;
+  const x=(viewW-w)/2, y=viewH-h-(narrow?14:22);
+  ctx.globalAlpha=Math.min(1,state.bannerT/0.4);
+  ctx.fillStyle='#fff6f1'; ctx.beginPath(); ctx.roundRect(x,y,w,h,16); ctx.fill();
+  ctx.strokeStyle='#c9564a'; ctx.lineWidth=4; ctx.stroke();
+  ctx.fillStyle='#a8322a'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font='bold '+(narrow?17:20)+'px system-ui, sans-serif';
+  ctx.fillText(b.title,viewW/2,y+22);
+  ctx.fillStyle='#17483e'; ctx.font=(narrow?14:16)+'px system-ui, sans-serif';
+  ctx.fillText(b.text,viewW/2,y+46);
+  ctx.font='bold '+(narrow?14:16)+'px system-ui, sans-serif';
+  ctx.fillText('Order marks: '+b.count+' of 5',viewW/2,y+66);
+  ctx.restore();
+}
+function drawBubble(b,text,camX,camY){
+  ctx.save();
+  ctx.font='bold 14px system-ui, sans-serif';
+  const w=ctx.measureText(text).width+18;
+  const x=b.x-camX, y=b.y-camY-b.r-46;
+  ctx.fillStyle='#fff6f1'; ctx.beginPath(); ctx.roundRect(x-w/2,y-14,w,28,12); ctx.fill();
+  ctx.strokeStyle='#c9564a'; ctx.lineWidth=2; ctx.stroke();
+  ctx.fillStyle='#a8322a'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(text,x,y);
+  ctx.restore();
+}
+
+/* ===================== Render ===================== */
+function render(now){
+  const t=now/1000;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const camX=state.camX, camY=state.camY;
+  drawWater(camX,camY);
+  drawBoardwalks(camX,camY);
+  for(const r of rooms) drawRoom(r,camX,camY);
+  drawGroundsDecor(camX,camY);
+  drawFurniture(camX,camY,t);
+  for(const r of rooms) roomLabel(r,camX,camY);
+
+  // characters sorted by y
+  const list=[];
+  friends.forEach(f=>list.push({b:f,opt:{tadpole:true,bow:true,uniform:'student',label:f.name}}));
+  others.forEach(f=>list.push({b:f,opt:{tadpole:true,bow:true,uniform:'student',label:f.name,bowColor:'#3d6fa8'}}));
+  list.push({b:teacher,opt:{uniform:'teacher',girl:true,label:'Ms Coraina',labelBg:'#f3e8fb',labelColor:'#4a2d5c'}});
+  list.push({b:matron,opt:{uniform:'matron',girl:true,label:'Matron',labelBg:'#ffffff',labelColor:'#17483e'}});
+  list.push({b:player,opt:{tadpole:true,bow:true,uniform:'student',socksDown:player.socksDown,label:'You',labelBg:'#ffdb70',bowColor:'#f2c14e'}});
+  list.sort((a,b)=>a.b.y-b.b.y);
+  for(const it of list){
+    const b=it.b;
+    if(b.x<camX-80||b.x>camX+viewW+80||b.y<camY-80||b.y>camY+viewH+100) continue;
+    it.opt.t=t;
+    drawCharacter(ctx,b.x-camX,b.y-camY,b,it.opt);
+  }
+  if(matron.bubbleT>0) drawBubble(matron,matron.bubble,camX,camY);
+  // socks warning marker above player
+  if(player.socksDown && state.mode==='play'){
+    ctx.save();
+    ctx.font='bold 13px system-ui, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    const x=player.x-camX, y=player.y-camY-player.r-34;
+    ctx.fillStyle='#ffe3d8'; ctx.beginPath(); ctx.roundRect(x-58,y-12,116,24,12); ctx.fill();
+    ctx.strokeStyle='#c9564a'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='#8d2a22'; ctx.fillText('Socks are down!',x,y);
+    ctx.restore();
+  }
+  if(state.mode!=='start'){ drawObjective(); drawBanner(); }
+}
+
+/* ===================== HUD DOM ===================== */
+function updateHud(){
+  document.getElementById('clockPill').textContent=fmtTime(state.time)+(state.day>1?'  Day '+state.day:'');
+  const e=currentEvent();
+  document.getElementById('periodPill').textContent=(e&&state.time>=e.start)?e.label:(state.time<7*60+30?'Morning':'Free time');
+  document.getElementById('marksPill').innerHTML='Order marks: <b>'+state.marks+'</b>/5';
+  const sp=document.getElementById('socksPill');
+  sp.textContent=player.socksDown?'Socks: down':'Socks: up';
+  sp.classList.toggle('down',!!player.socksDown);
+  document.getElementById('socksBtn').classList.toggle('urgent',!!player.socksDown);
+}
+
+/* ===================== Portraits ===================== */
+function drawPortraits(){
+  const c=document.getElementById('friendPortraits');
+  const pc=c.getContext('2d');
+  pc.clearRect(0,0,c.width,c.height);
+  // pond backdrop
+  const g=pc.createLinearGradient(0,0,0,c.height);
+  g.addColorStop(0,'#6ccbd0'); g.addColorStop(1,'#3a9aaa');
+  pc.fillStyle=g; pc.beginPath(); pc.roundRect(0,0,c.width,c.height,18); pc.fill();
+  lilyPadOn(pc,60,150,34,.2,true); lilyPadOn(pc,590,40,30,1.2,false); lilyPadOn(pc,600,160,26,.6,true);
+  const group=[
+    {name:'Lily',color:FRIEND_COLORS.Lily},
+    {name:'Hilary',color:FRIEND_COLORS.Hilary},
+    {name:'You',color:'#3c9b68',you:true},
+    {name:'Freya',color:FRIEND_COLORS.Freya},
+    {name:'Fiona',color:FRIEND_COLORS.Fiona},
+  ];
+  group.forEach((p,i)=>{
+    const x=80+i*120, y=p.you?78:86;
+    drawCharacter(pc,x,y,{r:p.you?40:36,color:p.color,phase:i,moving:false},{tadpole:true,bow:true,uniform:'student',t:0,label:p.name,labelBg:p.you?'#ffdb70':'rgba(255,253,240,.92)',bowColor:p.you?'#f2c14e':'#d8456a'});
+  });
+}
+function lilyPadOn(c,x,y,s,rot,flower){
+  const old=ctx; // reuse helper which draws on ctx; temporarily not possible, so inline
+  c.save(); c.translate(x,y); c.rotate(rot);
+  frogOval(c,0,0,s,s*.78,'#3f9a55');
+  frogOval(c,-s*.1,-s*.08,s*.82,s*.6,'#5cb868');
+  if(flower){ for(let i=0;i<6;i++){ const a=i*Math.PI/3; frogOval(c,Math.cos(a)*s*.2,-s*.1+Math.sin(a)*s*.16,s*.16,s*.09,'#f7b6cf',a);} frogOval(c,0,-s*.1,s*.09,s*.08,'#ffe27a'); }
+  c.restore();
+}
+function drawExpelArt(){
+  const c=document.getElementById('expelArt');
+  const pc=c.getContext('2d');
+  pc.clearRect(0,0,c.width,c.height);
+  drawCharacter(pc,70,80,{r:34,color:'#5f9e62',phase:0,moving:false},{uniform:'matron',girl:true,t:0,label:'Matron'});
+  drawCharacter(pc,160,84,{r:30,color:'#3c9b68',phase:1,moving:false},{tadpole:true,bow:true,uniform:'student',socksDown:true,t:0,label:'You',labelBg:'#ffdb70'});
+}
+function drawBrand(){
+  const c=document.getElementById('brandIcon');
+  const pc=c.getContext('2d');
+  drawCharacter(pc,15,15,{r:12,color:'#3c9b68',phase:0,moving:false},{tadpole:true,bow:true,uniform:'student',t:0});
+}
+
+/* ===================== Loop ===================== */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  update(dt);
+  render(now);
+  requestAnimationFrame(frame);
+}
+
+resetGame();
+resize();
+snapCamera();
+fillTimetable(document.getElementById('startTT'));
+fillTimetable(document.getElementById('panelTT'));
+drawPortraits();
+drawBrand();
+requestAnimationFrame(frame);
+
+/* Test hooks for checking the game. Not shown in the page. */
+window.TadpoleTerrace={
+  state:()=>state,
+  player:()=>player,
+  friends:()=>friends,
+  others:()=>others,
+  matron:()=>matron,
+  teacher:()=>teacher,
+  start:startGame,
+  addMark,
+  pullSocks,
+  setTime:(m)=>{state.time=m;},
+  teleport:(x,y)=>{player.x=x;player.y=y;snapCamera();},
+  place:(who,x,y)=>{who.x=x;who.y=y;who.path=null;},
+  roomAt,
+  slipSocks:()=>{player.socksDown=true;player.downFor=0;player.sockMarked=false;},
+  view:()=>({viewW,viewH,camX:state.camX,camY:state.camY}),
+};
+</script>
+</body>
+</html>
