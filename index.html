@@ -544,6 +544,7 @@ function updateClassSeating(){
   });
   students.forEach(f=>{
     if(!f.desk) return;
+    if(commControls(f)) return;
     const d=f.desk;
     if(Math.hypot(f.x-d.sx,f.y-d.sy)<14){ f.seated=true; f.x=d.sx; f.y=d.sy; f.path=null; f.moving=false; }
     else if(!f.path || !f.path.length){ f.seated=false; goTo(f,d.sx,d.sy); }
@@ -1038,6 +1039,7 @@ function updateStudents(dt){
   const target=studentTargetRoom();
   const all=friends.concat(others);
   for(const f of all){
+    if(commControls(f)) continue;
     if(f.desk && classEventNow()){
       if(f.seated){ f.moving=false; continue; }
       followPath(f,dt);
@@ -1109,8 +1111,10 @@ function update(dt){
   for(const n of state.notices) n.t-=dt;
   state.notices=state.notices.filter(n=>n.t>0);
   if(state.bannerT>0){ state.bannerT-=dt; if(state.bannerT<=0) state.banner=null; }
+  const prevCamX=state.camX, prevCamY=state.camY;
   followCamera();
   frameLessonCamera();
+  frameCommCamera(prevCamX,prevCamY);
   updateHud();
 }
 
@@ -1129,6 +1133,7 @@ canvas.addEventListener('pointerup',e=>{
 });
 const ctx=canvas.getContext('2d');
 let viewW=800, viewH=600, dpr=1;
+let commHudRects=[];
 function resize(){
   const rect=canvas.getBoundingClientRect();
   dpr=Math.min(2,window.devicePixelRatio||1);
@@ -1710,6 +1715,14 @@ function drawObjective(){
     ctx.fillStyle='#fff8d8'; ctx.fillText(n.text,x+12,yy+12,ww-20);
     yy+=28;
   }
+  commHudRects=[{l:x,t:y,r:x+w,b:y+h}];
+  if(yy>y+h+6){
+    let covered=w;
+    ctx.font='13px system-ui, sans-serif';
+    for(const n of state.notices)covered=Math.max(covered,Math.min(viewW-16,ctx.measureText(n.text).width+24));
+    if(player.socksDown)covered=Math.max(covered,260);
+    commHudRects.push({l:8,t:y+h+6,r:8+Math.min(viewW-16,covered),b:yy-4});
+  }
   ctx.globalAlpha=1;
   ctx.restore();
 
@@ -1719,6 +1732,7 @@ function drawObjective(){
 function drawMinimap(){
   const mw=viewW<620?92:150, mh=mw*WORLD_H/WORLD_W;
   const x=viewW-mw-8, y=viewW<620?viewH-mh-8:8, s=mw/WORLD_W;
+  commHudRects.push({l:x-4,t:y-4,r:x+mw+4,b:y+mh+4});
   ctx.save();
   ctx.fillStyle='rgba(23,72,62,.78)'; ctx.beginPath(); ctx.roundRect(x-4,y-4,mw+8,mh+8,8); ctx.fill();
   ctx.fillStyle='#4cb6c1'; ctx.fillRect(x,y,mw,mh);
@@ -1742,7 +1756,7 @@ function drawBanner(){
   const narrow=viewW<620;
   const w=Math.min(viewW-24, narrow?330:460), h=narrow?78:86;
   const x=(viewW-w)/2, y=viewH-h-(narrow?14:22);
-  ctx.globalAlpha=Math.min(1,state.bannerT/0.4);
+  ctx.globalAlpha=Math.min(1,state.bannerT/0.4); commHudRects.push({l:x,t:y,r:x+w,b:y+h});
   ctx.fillStyle='#fff6f1'; ctx.beginPath(); ctx.roundRect(x,y,w,h,16); ctx.fill();
   ctx.strokeStyle='#c9564a'; ctx.lineWidth=4; ctx.stroke();
   ctx.fillStyle='#a8322a'; ctx.textAlign='center'; ctx.textBaseline='middle';
@@ -1824,6 +1838,11 @@ function render(now){
   list.push({b:matron,opt:{uniform:'matron',girl:true,label:'Matron',labelBg:'#ffffff',labelColor:'#17483e'}});
   list.push({b:player,opt:{tadpole:true,bow:true,uniform:'student',socksDown:player.socksDown,label:'You',labelBg:'#ffdb70',bowColor:'#f2c14e'}});
   list.sort((a,b)=>a.b.y-b.b.y);
+  // Keep the conversing frogs visible even when another frog walks past.
+  if(comm.stand){
+    const talking=it=>it.b===player||it.b===comm.stand.who?1:0;
+    list.sort((a,b)=>talking(a)-talking(b)||a.b.y-b.b.y);
+  }
   for(const it of list){
     const b=it.b;
     if(b.x<camX-80||b.x>camX+viewW+80||b.y<camY-80||b.y>camY+viewH+100) continue;
@@ -1998,7 +2017,9 @@ function sendComm(id){
   const pic=COMM_BY_ID[id];
   comm.mine={id, t:7.5};
   comm.reply=null; comm.pending=null;
+  const previous=comm.stand&&comm.stand.who;
   const who=findCommPartner();
+  if(previous&&previous!==who)endCommStand();
   if(!who){
     notice('No frog is nearby to see your '+pic.name+' picture. Walk closer to a friend.');
     return;
@@ -2006,22 +2027,423 @@ function sendComm(id){
   const opts=COMM_REPLIES[id]||['yes'];
   const rid=opts[comm.count++ % opts.length];
   who.commHold=8; // stay put until the reply picture has been shown
+  beginCommStand(who);
   comm.pending={who, id:rid, delay:0.9, sent:id};
 }
+/* Place the answering frog beside the player for the length of a conversation. */
+const COMM_FURNITURE=(()=>{
+  const out=[];
+  const add=(x,y,l,t,r,b)=>out.push({l:x+l,t:y+t,r:x+r,b:y+b});
+  [200,370,700,870].forEach(x=>add(x,250,-48,-60,50,124));
+  [200,880].forEach(x=>add(x,560,-48,-60,50,124));
+  [1680,1900,2120,2340].forEach(x=>add(x,250,-72,-80,72,90));
+  [1420,1640].forEach(y=>[270,700].forEach(x=>add(x,y,-120,-30,124,68)));
+  add(1440,1284,-190,-46,190,46);
+  DESKS.forEach(d=>{add(d.x,d.y,-38,-20,40,44); add(d.sx,d.sy,-16,14,16,22);});
+  add(530,1348,-204,-40,210,46);
+  [2030,2390].forEach(x=>add(x,1290,-70,-50,70,50));
+  add(2210,1560,-100,-30,104,68);
+  return out;
+})();
+
+function commHit(a,b,pad=0){
+  return a.l<b.r+pad && a.r>b.l-pad && a.t<b.b+pad && a.b>b.t-pad;
+}
+function commUnionBoxes(list){
+  return {l:Math.min(...list.map(a=>a.l)),t:Math.min(...list.map(a=>a.t)),r:Math.max(...list.map(a=>a.r)),b:Math.max(...list.map(a=>a.b))};
+}
+function commBodyBox(b,x=b.x,y=b.y){
+  const r=b.r;
+  let right=r*1.4, top=r*1.12;
+  if(b.kind==='tadpole') right=r*2.15;
+  if(b.kind==='server') right=Math.max(right,61);
+  if(b.kind==='server'||b.kind==='matron') top=r*1.5;
+  return {l:x-r*1.4,t:y-top,r:x+right,b:y+r*1.3};
+}
+function commLabelBox(b,x=b.x,y=b.y){
+  ctx.save();
+  ctx.font='bold '+Math.round(Math.max(12,b.r*.62))+'px system-ui, sans-serif';
+  const w=ctx.measureText(b===player?'You':b.name).width+12;
+  ctx.restore();
+  const ly=y+b.r+16;
+  return {l:x-w/2,t:ly-10,r:x+w/2,b:ly+10};
+}
+function commWorldBubble(b,x=b.x,y=b.y){
+  const narrow=viewW<620, s=narrow?58:76, w=s+12, h=s+26;
+  const top=y-b.r-30-h;
+  return {l:x-w/2-2,t:top-2,r:x+w/2+2,b:top+h+16};
+}
+function commFrogBoxes(b,x=b.x,y=b.y){return [commBodyBox(b,x,y),commLabelBox(b,x,y)];}
+function commAnyHit(a,b,pad=0){return a.some(x=>b.some(y=>commHit(x,y,pad)));}
+function commSeparated(who,x,y,pad=4){
+  const a=commFrogBoxes(player), b=commFrogBoxes(who,x,y);
+  if(commAnyHit(a,b,pad)) return false;
+  const pa=commWorldBubble(player), pb=commWorldBubble(who,x,y);
+  if(commHit(pa,pb,4)) return false;
+  if(a.some(q=>commHit(pb,q,2)) || b.some(q=>commHit(pa,q,2))) return false;
+  return true;
+}
+function commLineClear(ax,ay,bx,by,r,skipStart=false){
+  const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/7));
+  for(let i=skipStart?1:0;i<=n;i++){
+    const k=i/n;
+    if(blocked(ax+(bx-ax)*k,ay+(by-ay)*k,r)) return false;
+  }
+  return true;
+}
+function commWallsOk(who,x,y){
+  if(blocked(x,y,who.r)) return false;
+  const room=roomAt(player.x,player.y);
+  if(room!=='grounds'){
+    const r=roomById[room];
+    if(x-who.r<r.x+T || x+who.r>r.x+r.w-T || y-who.r<r.y+T || y+who.r>r.y+r.h-T) return false;
+  }
+  return commLineClear(player.x,player.y,x,y,Math.min(player.r,who.r,18),true);
+}
+function commOverlays(){
+  const out=commHudRects.slice();
+  // Allow room for the notice that appears when the other frog answers.
+  if(comm.pending && state.notices.length<3 && out.length){
+    const last=out[out.length>1 && out[1].t>=out[0].b-1 && out[1].l===8 ? 1 : 0];
+    out.push({l:8,t:last.b,r:viewW<620?viewW-8:390,b:last.b+32});
+  }
+  const stage=document.getElementById('stage').getBoundingClientRect();
+  for(const id of ['menuPanel','mathPanel','deskPanel','classStrip']){
+    const el=document.getElementById(id);
+    if(id==='menuPanel'&&viewW<620)continue;
+    if(!el||el.hidden) continue;
+    const r=el.getBoundingClientRect();
+    out.push({l:r.left-stage.left,t:r.top-stage.top,r:r.right-stage.left,b:r.bottom-stage.top});
+  }
+  return out;
+}
+function commCameraFor(who,x,y){
+  const parts=commFrogBoxes(player).concat(commFrogBoxes(who,x,y),[commWorldBubble(player),commWorldBubble(who,x,y)]);
+  const u=commUnionBoxes(parts);
+  const margin=5;
+  let lx=u.r+margin-viewW, hx=u.l-margin;
+  let ly=u.b+margin-viewH, hy=u.t-margin;
+  if(WORLD_W<=viewW){lx=hx=(WORLD_W-viewW)/2;}
+  else{lx=Math.max(lx,0);hx=Math.min(hx,WORLD_W-viewW);}
+  if(WORLD_H<=viewH){ly=hy=(WORLD_H-viewH)/2;}
+  else{ly=Math.max(ly,0);hy=Math.min(hy,WORLD_H-viewH);}
+  if(lx>hx||ly>hy) return null;
+  const nx=Math.max(lx,Math.min(hx,player.x-viewW/2));
+  const ny=Math.max(ly,Math.min(hy,player.y-viewH/2+10));
+  const overlays=commOverlays();
+  const ok=(cx,cy)=>!parts.some(p=>overlays.some(o=>commHit({l:p.l-cx,t:p.t-cy,r:p.r-cx,b:p.b-cy},o,2)));
+  if(ok(nx,ny)) return {x:nx,y:ny};
+  let best=null,bd=Infinity;
+  const xs=[nx],ys=[ny];
+  for(let i=0;i<=8;i++)xs.push(lx+(hx-lx)*i/8);
+  for(let i=0;i<=12;i++)ys.push(ly+(hy-ly)*i/12);
+  for(const cx of xs)for(const cy of ys){
+    const d=Math.abs(cx-nx)+Math.abs(cy-ny);
+    if(d<bd && ok(cx,cy)){best={x:cx,y:cy};bd=d;}
+  }
+  return best;
+}
+function findCommSpot(who,preferred=0){
+  const first=preferred || (who.x<player.x-8?-1:1);
+  const narrow=viewW<620;
+  const bubbleW=narrow?70:88;
+  const pb=commBodyBox(player,0,0), wb=commBodyBox(who,0,0);
+  const pl=commLabelBox(player,0,0), wl=commLabelBox(who,0,0);
+  const hd=dir=>Math.max(
+    dir>0 ? pb.r-wb.l : wb.r-pb.l,
+    (pl.r-pl.l+wl.r-wl.l)/2,
+    bubbleW
+  )+(narrow?36:42);
+  const bh=narrow?84:102;
+  const vd=(up,down)=>up.r+27+down.r+32+bh+10;
+  const candidates=[];
+  const add=(dx,dy,side)=>candidates.push({x:player.x+dx,y:player.y+dy,side});
+  add(first*hd(first),0,first);
+  add(-first*hd(-first),0,-first);
+  add(0,-vd(who,player),0);
+  add(0,vd(player,who),0);
+  for(const dy of [who.r+player.r+28,who.r+player.r+48,who.r+player.r+68,who.r+player.r+88])for(const sign of [1,-1])for(const dir of [first,-first]){
+    add(dir*hd(dir),sign*dy,dir);
+  }
+  for(const dir of [first,-first])add(dir*(hd(dir)+35),0,dir);
+  for(const dir of [first,-first]){
+    add(dir*90,-vd(who,player),0);
+    add(dir*90,vd(player,who),0);
+  }
+
+  const othersHere=friends.concat(others,[matron,teacher],servers).filter(f=>f!==who);
+  const tiers=[
+    {sides:true,furniture:true,frogs:true,camera:true},
+    // Prefer standing beside the player; other frogs there can step aside.
+    {sides:true,furniture:true,frogs:false,camera:true},
+    {furniture:true,frogs:true,camera:true},
+    {furniture:true,frogs:false,camera:true},
+    // On a crowded screen, keeping both frogs visible takes priority over furniture.
+    {furniture:false,frogs:false,camera:true},
+    {furniture:true,frogs:true,camera:false},
+    {furniture:false,frogs:false,camera:false}
+  ];
+  const base=candidates.filter(c=>commSeparated(who,c.x,c.y)&&commWallsOk(who,c.x,c.y));
+  const cache=new Map();
+  const cameraOk=c=>{
+    if(!cache.has(c))cache.set(c,!!commCameraFor(who,c.x,c.y));
+    return cache.get(c);
+  };
+  for(const tier of tiers){
+    for(const c of base){
+      if(tier.sides && Math.abs(c.y-player.y)>.5)continue;
+      const boxes=commFrogBoxes(who,c.x,c.y);
+      if(tier.furniture && commAnyHit(boxes,COMM_FURNITURE)) continue;
+      if(tier.frogs && othersHere.some(f=>{
+        if(Math.abs(f.x-c.x)>260||Math.abs(f.y-c.y)>300) return false;
+        return commAnyHit(boxes.concat([commWorldBubble(who,c.x,c.y)]),commFrogBoxes(f),3);
+      })) continue;
+      if(tier.camera && !cameraOk(c)) continue;
+      return c;
+    }
+  }
+  return null;
+}
+function commControls(f){
+  return !!(typeof comm!=='undefined' && comm && ((comm.stand&&comm.stand.who===f)||(comm.returns&&comm.returns.some(q=>q.who===f))||(comm.cleared&&comm.cleared.some(q=>q.who===f))));
+}
+function commRoute(f,tx,ty){
+  if(commLineClear(f.x,f.y,tx,ty,Math.min(f.r,24))) return [[tx,ty]];
+  const p=findPath(f.x,f.y,tx,ty);
+  return p&&p.length?p:[[tx,ty]];
+}
+function setCommTarget(s,target,duration){
+  const f=s.who;
+  s.target={x:target.x,y:target.y,side:target.side};
+  s.pts=[[f.x,f.y]].concat(commRoute(f,target.x,target.y));
+  s.total=0;
+  for(let i=1;i<s.pts.length;i++)s.total+=Math.hypot(s.pts[i][0]-s.pts[i-1][0],s.pts[i][1]-s.pts[i-1][1]);
+  s.elapsed=0;s.duration=duration;
+  s.anchorX=player.x;s.anchorY=player.y;
+  s.done=false;
+}
+function moveCommStand(s,dt,finish=false){
+  const f=s.who;
+  if(s.done){
+    f.x=s.target.x;f.y=s.target.y;f.moving=false;
+    return;
+  }
+  s.elapsed+=dt;
+  const k=finish||s.duration<=0?1:Math.min(1,s.elapsed/s.duration);
+  let remain=s.total*k;
+  let x=s.target.x,y=s.target.y;
+  for(let i=1;i<s.pts.length;i++){
+    const a=s.pts[i-1],b=s.pts[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(remain<=d && d>0){x=a[0]+(b[0]-a[0])*remain/d;y=a[1]+(b[1]-a[1])*remain/d;break;}
+    remain-=d;
+  }
+  if(Math.abs(x-f.x)>.5)f.facing=x>f.x?1:-1;
+  f.x=x;f.y=y;f.moving=k<1;
+  if(k>=1){f.x=s.target.x;f.y=s.target.y;s.done=true;f.moving=false;}
+}
+function beginCommStand(who){
+  let originX=who.x,originY=who.y, previous=null;
+  if(comm.stand){
+    if(comm.stand.who===who){
+      previous=comm.stand;
+      originX=previous.originX;originY=previous.originY;
+      comm.stand=null;
+    }else endCommStand();
+  }
+  comm.returns=comm.returns||[];
+  const cleared=(comm.cleared||[]).find(q=>q.who===who);
+  if(cleared){
+    originX=cleared.originX;originY=cleared.originY;
+    comm.cleared=comm.cleared.filter(q=>q!==cleared);
+  }
+  const returning=comm.returns.find(q=>q.who===who);
+  if(returning){
+    originX=returning.x;originY=returning.y;
+    comm.returns=comm.returns.filter(q=>q!==returning);
+  }
+  let target=null;
+  if(previous&&commSeparated(who,previous.target.x,previous.target.y,0)&&
+     commWallsOk(who,previous.target.x,previous.target.y)&&
+     Math.hypot(previous.target.x-player.x,previous.target.y-player.y)<=310){
+    target=previous.target;
+  }
+  if(!target)target=findCommSpot(who);
+  if(!target){
+    if(previous){comm.stand=previous;endCommStand();}
+    return;
+  }
+  comm.stand={who,originX,originY,retry:0};
+  setCommTarget(comm.stand,target,.8);
+  who.commHold=8;
+  clearCommBystanders(0);
+}
+function releaseCommFrog(s){
+  const f=s.who;
+  f.moving=false;f.commHold=0;
+  if(f.kind==='server'){
+    if(!(dining.phase==='scoop'&&servers[0]===f)){
+      comm.returns=comm.returns||[];
+      comm.returns.push({who:f,x:s.originX,y:s.originY,pts:commRoute(f,s.originX,s.originY)});
+    }
+  }else if(f.desk&&classEventNow()){
+    f.seated=false;goTo(f,f.desk.sx,f.desk.sy);
+  }else if(f.path&&f.path.length){
+    goTo(f,f.tx,f.ty);
+  }
+}
+function endCommStand(){
+  const s=comm.stand;
+  comm.stand=null;
+  if(!s)return;
+  releaseCommFrog(s);
+  (comm.cleared||[]).forEach(releaseCommFrog);
+  comm.cleared=[];
+}
+// Other frogs step out of the way so neither speaker, name or picture is crowded.
+function clearCommBystanders(dt,finish=false){
+  const s=comm.stand;if(!s)return;
+  comm.cleared=comm.cleared||[];
+  s.clearTimer=(s.clearTimer||0)-dt;
+  if(finish||s.clearTimer<=0){
+    s.clearTimer=.35;
+    const parts=commFrogBoxes(player).concat([commWorldBubble(player)],
+      commFrogBoxes(s.who,s.target.x,s.target.y),[commWorldBubble(s.who,s.target.x,s.target.y)]);
+    const all=friends.concat(others,[matron,teacher],servers);
+    for(const f of all){
+      if(f===s.who)continue;
+      if(f===servers[0]&&dining.phase==='scoop')continue;
+      if(Math.abs(f.x-player.x)>420||Math.abs(f.y-player.y)>500)continue;
+      let q=comm.cleared.find(c=>c.who===f);
+      const fx=q?q.target.x:f.x,fy=q?q.target.y:f.y;
+      if(!commAnyHit(commFrogBoxes(f,fx,fy),parts,4))continue;
+      let best=null;
+      for(const pass of [0,1]){
+        for(const radius of [75,110,145,180,220,260]){
+          let bestD=Infinity;
+          for(let i=0;i<16;i++){
+            const angle=i*Math.PI/8;
+            const x=fx+Math.cos(angle)*radius,y=fy+Math.sin(angle)*radius;
+            if(blocked(x,y,f.r)||roomAt(x,y)!==roomAt(f.x,f.y))continue;
+            const boxes=commFrogBoxes(f,x,y);
+            if(commAnyHit(boxes,parts,6))continue;
+            if(pass===0&&commAnyHit(boxes,COMM_FURNITURE))continue;
+            if(!commLineClear(f.x,f.y,x,y,Math.min(f.r,24)))continue;
+            if(all.some(o=>{
+              if(o===f||o===s.who)return false;
+              const oq=comm.cleared.find(c=>c.who===o);
+              const ox=oq?oq.target.x:o.x,oy=oq?oq.target.y:o.y;
+              if(Math.abs(ox-x)>160||Math.abs(oy-y)>160)return false;
+              return commAnyHit(boxes,commFrogBoxes(o,ox,oy),3);
+            }))continue;
+            // Prefer a step down, keeping the area above the speakers open.
+            const d=radius+(y<fy?12:0);
+            if(d<bestD){bestD=d;best={x,y,side:0};}
+          }
+          if(best)break;
+        }
+        if(best)break;
+      }
+      if(!best)continue;
+      if(!q){
+        let originX=f.x,originY=f.y;
+        const ret=(comm.returns||[]).find(r=>r.who===f);
+        if(ret){originX=ret.x;originY=ret.y;comm.returns=comm.returns.filter(r=>r!==ret);}
+        q={who:f,originX,originY};
+        comm.cleared.push(q);
+      }
+      setCommTarget(q,best,.55);
+    }
+  }
+  for(const q of comm.cleared)moveCommStand(q,dt,finish);
+}
+function keepCommApart(dt){
+  const s=comm.stand;if(!s)return;
+  const f=s.who,t=s.target;
+  const moved=Math.hypot(player.x-s.anchorX,player.y-s.anchorY)>.5;
+  const resized=s.viewW!==undefined&&(s.viewW!==viewW||s.viewH!==viewH);
+  s.viewW=viewW;s.viewH=viewH;
+  s.retry-=dt;
+  if(moved||resized){
+    const bad=Math.hypot(t.x-player.x,t.y-player.y)>310||
+      !commWallsOk(f,t.x,t.y)||!commSeparated(f,t.x,t.y,0);
+    if(!bad){s.anchorX=player.x;s.anchorY=player.y;}
+    else if(s.retry<=0){
+      const next=findCommSpot(f,t.side);
+      if(next)setCommTarget(s,next,.28);
+      else s.retry=.3;
+    }
+  }
+  moveCommStand(s,dt);
+  clearCommBystanders(dt);
+  // The serving frog can finish serving from its place beside the player.
+  if(f===servers[0]&&dining.phase==='scoop'&&s.done)dining.arrived=true;
+}
+function updateCommReturns(dt){
+  if(!comm.returns||!comm.returns.length)return;
+  comm.returns=comm.returns.filter(q=>{
+    const f=q.who;
+    if(dining.phase==='scoop'&&servers[0]===f)return false;
+    let step=220*dt;
+    while(q.pts.length&&step>0){
+      const p=q.pts[0],dx=p[0]-f.x,dy=p[1]-f.y,d=Math.hypot(dx,dy);
+      if(d<=step){f.x=p[0];f.y=p[1];step-=d;q.pts.shift();}
+      else{f.x+=dx/d*step;f.y+=dy/d*step;step=0;}
+    }
+    f.moving=q.pts.length>0;
+    return f.moving;
+  });
+}
+function frameCommCamera(prevX,prevY){
+  if(state.mode!=='play'||!comm.stand)return;
+  const s=comm.stand;
+  const c=commCameraFor(s.who,s.target.x,s.target.y);
+  if(!c)return;
+  state.camX=prevX+(c.x-prevX)*.22;
+  state.camY=prevY+(c.y-prevY)*.22;
+  clampCam();
+}
 function updateComm(dt){
+  updateCommMovement(dt);
+  // Give the conversation room on a phone; restore the dining menu afterwards.
+  if(viewW<620){
+    const menu=document.getElementById('menuPanel');
+    if(comm.stand){
+      if(!menu.hidden){menu.hidden=true;comm.hidMenu=true;}
+    }else if(comm.hidMenu){
+      comm.hidMenu=false;
+      menu.hidden=!(state.mode==='play'&&dining.phase==='menu'&&roomAt(player.x,player.y)==='dining'&&mealEventNow());
+    }
+  }
+}
+function updateCommMovement(dt){
   if(state.mode!=='play'){ if(comm.open) setCommOpen(false); return; }
+  updateCommReturns(dt);
   if(comm.mine){ comm.mine.t-=dt; if(comm.mine.t<=0) comm.mine=null; }
-  if(comm.reply){ comm.reply.t-=dt; if(comm.reply.t<=0) comm.reply=null; }
+  if(comm.reply){
+    comm.reply.t-=dt;
+    if(comm.reply.t<=0){comm.reply=null; if(!comm.pending)endCommStand();}
+  }
   if(comm.pending){
     comm.pending.delay-=dt;
+    keepCommApart(dt);
     if(comm.pending.delay<=0){
       const p=comm.pending; comm.pending=null;
+      let s=comm.stand;
+      if(!s || !commSeparated(p.who,s.target.x,s.target.y,0) || !commWallsOk(p.who,s.target.x,s.target.y)){
+        const next=findCommSpot(p.who,s?s.target.side:0);
+        if(next){
+          if(!s)s=comm.stand={who:p.who,originX:p.who.x,originY:p.who.y,retry:0};
+          setCommTarget(s,next,0);
+        }
+      }
+      if(comm.stand){moveCommStand(comm.stand,0,true);clearCommBystanders(0,true);}
+      if(p.who===servers[0]&&dining.phase==='scoop'&&comm.stand)dining.arrived=true;
       comm.reply={who:p.who, id:p.id, t:6.2};
       p.who.commHold=6.4; // stay put while showing the reply
       if(comm.mine) comm.mine.t=Math.max(comm.mine.t, 6.2);
       notice(p.who.name+' answered your '+COMM_BY_ID[p.sent].name+' picture with '+COMM_BY_ID[p.id].name+'.');
     }
-  }
+  }else if(comm.reply){keepCommApart(dt);}
 }
 function commBubbleRect(b, camX, camY){
   const narrow=viewW<620;
@@ -2029,8 +2451,7 @@ function commBubbleRect(b, camX, camY){
   const w=s+12, h=s+26;
   let x=b.x-camX;
   x=Math.max(w/2+4, Math.min(viewW-w/2-4, x));
-  let top=b.y-camY-b.r-30-h; // above the head
-  if(top<4) top=4;
+  const top=b.y-camY-b.r-30-h; // stays directly above this frog
   return {x, top, w, h, s, narrow};
 }
 function drawPicBubble(b, picId, camX, camY, border, rect){
@@ -2040,11 +2461,12 @@ function drawPicBubble(b, picId, camX, camY, border, rect){
   ctx.save();
   ctx.fillStyle='#fffdf0'; ctx.strokeStyle=border; ctx.lineWidth=3;
   ctx.beginPath(); ctx.roundRect(x-w/2, top, w, h, 12); ctx.fill(); ctx.stroke();
-  // tail, pointing at this frog even if the bubble was lifted to avoid overlap
-  const fx=b.x-camX, fy=b.y-camY-b.r-22;
+  // A short tail points straight down to the frog speaking.
+  const fx=b.x-camX;
   const tx=Math.max(x-w/2+12, Math.min(x+w/2-12, fx));
   const base=top+h;
-  const tipY=Math.max(base+11, Math.min(fy, base+46));
+  const head=commBodyBox(b,fx,b.y-camY).t;
+  const tipY=Math.max(base+2,Math.min(base+16,head-3));
   ctx.beginPath(); ctx.moveTo(tx-7, base-1); ctx.lineTo(tx+7, base-1); ctx.lineTo(fx, tipY); ctx.closePath();
   ctx.fillStyle='#fffdf0'; ctx.fill();
   ctx.beginPath(); ctx.moveTo(tx-7, base); ctx.lineTo(fx, tipY); ctx.lineTo(tx+7, base); ctx.strokeStyle=border; ctx.stroke();
@@ -2061,30 +2483,15 @@ function drawPicBubble(b, picId, camX, camY, border, rect){
 }
 function drawCommBubbles(camX, camY){
   if(state.mode!=='play') return;
-  let mineRect=null;
   if(comm.mine){
-    mineRect=commBubbleRect(player, camX, camY);
     ctx.save(); ctx.globalAlpha=Math.min(1, comm.mine.t/0.4);
-    drawPicBubble(player, comm.mine.id, camX, camY, '#d8a72e', mineRect);
+    drawPicBubble(player, comm.mine.id, camX, camY, '#d8a72e', commBubbleRect(player,camX,camY));
     ctx.restore();
   }
   if(comm.reply){
     const who=comm.reply.who;
-    const R=commBubbleRect(who, camX, camY);
-    if(mineRect){
-      const overlap = Math.abs(R.x-mineRect.x) < (R.w+mineRect.w)/2+4 && R.top < mineRect.top+mineRect.h+14 && mineRect.top < R.top+R.h+14;
-      if(overlap){
-        // slide the reply picture to the side, away from the player, staying level with the answering frog
-        const gap=(R.w+mineRect.w)/2+8;
-        let dir = (who.x-player.x) || 1;
-        if(Math.abs(who.x-player.x)<8) dir = (who.x-camX) < viewW/2 ? 1 : -1;
-        let nx=mineRect.x + (dir>0?gap:-gap);
-        if(nx-R.w/2<4 || nx+R.w/2>viewW-4) nx=mineRect.x - (dir>0?gap:-gap);
-        R.x=Math.max(R.w/2+4, Math.min(viewW-R.w/2-4, nx));
-      }
-    }
     ctx.save(); ctx.globalAlpha=Math.min(1, comm.reply.t/0.4);
-    drawPicBubble(who, comm.reply.id, camX, camY, '#5f93a8', R);
+    drawPicBubble(who, comm.reply.id, camX, camY, '#5f93a8', commBubbleRect(who,camX,camY));
     ctx.restore();
   }
 }
