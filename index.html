@@ -722,11 +722,15 @@ function updateDining(dt){
   if(dining.phase==='menu' && here!=='dining'){ dining.phase='idle'; }
   if(dining.phase==='scoop'){
     dining.scoopT+=dt;
-    if(dining.scoopT>3.6) document.getElementById('serveDone').hidden=false;
-    drawServeScene();
+    moveServingServer(dt);
+    if(dining.scoopT>4.2 && dining.arrived){
+      dining.served[dining.eventId]=dining.food;
+      dining.phase='done';
+      notice('The frog server scooped your '+FOOD_NAMES[dining.food].toLowerCase()+' onto your plate.');
+    }
   }
   document.getElementById('menuPanel').hidden = !(dining.phase==='menu' && here==='dining');
-  document.getElementById('servePanel').hidden = !(dining.phase==='scoop');
+  document.getElementById('servePanel').hidden = true;
 }
 function buildMenu(me){
   document.getElementById('menuTitle').textContent=me.label+' menu';
@@ -743,13 +747,30 @@ function buildMenu(me){
 }
 function chooseFood(id){
   if(dining.phase!=='menu') return;
-  dining.food=id; dining.phase='scoop'; dining.scoopT=0;
+  dining.food=id; dining.phase='scoop'; dining.scoopT=0; dining.arrived=false;
   document.getElementById('menuPanel').hidden=true;
-  document.getElementById('serveDone').hidden=true;
-  document.getElementById('serveTitle').textContent='A server scoops your '+FOOD_NAMES[id].toLowerCase();
-  document.getElementById('servePanel').hidden=false;
-  drawServeScene();
+  document.getElementById('servePanel').hidden=true;
+  const sv=servers[0];
+  sv.homeX=330; sv.homeY=1278;
+  notice('A frog server is scooping your '+FOOD_NAMES[id].toLowerCase()+'.');
 }
+
+function moveServingServer(dt){
+  const sv=servers[0];
+  if(!sv) return;
+  const tx=player.x+46, ty=player.y+8;
+  const dx=tx-sv.x, dy=ty-sv.y;
+  const dist=Math.hypot(dx,dy);
+  if(dist>8){
+    const step=Math.min(dist, 150*dt);
+    sv.x+=dx/dist*step; sv.y+=dy/dist*step;
+    sv.moving=true;
+  }else{
+    dining.arrived=true;
+    sv.moving=false;
+  }
+}
+
 function finishServing(){
   if(dining.phase!=='scoop') return;
   dining.served[dining.eventId]=dining.food;
@@ -1670,6 +1691,7 @@ function drawMinimap(){
   friends.concat(others).forEach(f=>dot(f,'#f4f1d8',2));
   dot(teacher,'#6d4a7d',3);
   dot(matron,'#ffffff',3.2);
+  servers.forEach(sv=>dot(sv,'#ffffff',3.4));
   dot(player,'#ffdb70',3.6);
   ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1;
   ctx.strokeRect(x+state.camX*s,y+state.camY*s,Math.min(viewW,WORLD_W)*s,Math.min(viewH,WORLD_H)*s);
@@ -1769,6 +1791,20 @@ function render(now){
     if(b.x<camX-80||b.x>camX+viewW+80||b.y<camY-80||b.y>camY+viewH+100) continue;
     it.opt.t=t;
     drawCharacter(ctx,b.x-camX,b.y-camY,b,it.opt);
+  }
+  servers.forEach((sv,i)=>{
+    const x=sv.x-camX, y=sv.y-camY;
+    ctx.save();
+    ctx.strokeStyle='#8d9aa3'; ctx.lineWidth=4; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(x+18,y+6); ctx.lineTo(x+42,y-16); ctx.stroke();
+    ctx.fillStyle='#c5d0d6'; ctx.beginPath(); ctx.ellipse(x+48,y-20,12,8,0.4,0,Math.PI*2); ctx.fill();
+    if(i===0 && dining && dining.food && (dining.phase==='scoop' || dining.phase==='done')){
+      drawFood(ctx,dining.food,x+48,y-26,0.42);
+    }
+    ctx.restore();
+  });
+  if(dining && dining.phase==='done' && dining.food && roomAt(player.x,player.y)==='dining'){
+    drawFood(ctx,dining.food,player.x-camX+28,player.y-camY+26,0.5);
   }
   if(matron.bubbleT>0) drawBubble(matron,matron.bubble,camX,camY);
   drawLessonBubbles(camX,camY);
