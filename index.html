@@ -178,13 +178,18 @@ const roomById={}; rooms.forEach(r=>roomById[r.id]=r);
 const walls=[];
 for(const r of rooms){
   const x0=r.x,y0=r.y,x1=r.x+r.w,y1=r.y+r.h;
-  walls.push({x:x0,y:y0,w:r.w,h:T});
   walls.push({x:x0,y:y0,w:T,h:r.h});
   walls.push({x:x1-T,y:y0,w:T,h:r.h});
-  const wy=r.door==='top'?y0:y1-T;
   const dl=r.doorAt-r.doorW/2, dr=r.doorAt+r.doorW/2;
-  walls.push({x:x0,y:wy,w:dl-x0,h:T});
-  walls.push({x:dr,y:wy,w:x1-dr,h:T});
+  if(r.door==='top'){
+    walls.push({x:x0,y:y0,w:dl-x0,h:T});
+    walls.push({x:dr,y:y0,w:x1-dr,h:T});
+    walls.push({x:x0,y:y1-T,w:r.w,h:T});
+  }else{
+    walls.push({x:x0,y:y0,w:r.w,h:T});
+    walls.push({x:x0,y:y1-T,w:dl-x0,h:T});
+    walls.push({x:dr,y:y1-T,w:x1-dr,h:T});
+  }
 }
 // pond edge rocks (solid border)
 const border=[{x:0,y:0,w:WORLD_W,h:36},{x:0,y:WORLD_H-36,w:WORLD_W,h:36},{x:0,y:0,w:36,h:WORLD_H},{x:WORLD_W-36,y:0,w:36,h:WORLD_H}];
