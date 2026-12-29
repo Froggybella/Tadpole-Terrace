@@ -692,8 +692,8 @@ let servers=[];
 function resetDining(){
   dining={eventId:null, phase:'idle', food:null, scoopT:0, served:{}};
   servers=[
-    Object.assign(makeTadpole('Server',455,1768,'#6fb58a',{r:24,kind:'server',bow:false}),{}),
-    Object.assign(makeTadpole('Server',640,1768,'#6aa0c8',{r:24,kind:'server',bow:false}),{}),
+    Object.assign(makeTadpole('Server',400,1292,'#6fb58a',{r:24,kind:'server',bow:false}),{}),
+    Object.assign(makeTadpole('Server',660,1292,'#6aa0c8',{r:24,kind:'server',bow:false}),{}),
   ];
 }
 function mealEventNow(){
@@ -1524,7 +1524,7 @@ function blackboard(x,y){
   ctx.restore();
 }
 function drawServingCounter(camX,camY){
-  const x=547-camX, y=1732-camY;
+  const x=530-camX, y=1348-camY;
   ctx.save();
   ctx.fillStyle='rgba(40,30,20,.18)'; ctx.beginPath(); ctx.roundRect(x-200,y+6,410,40,10); ctx.fill();
   ctx.fillStyle='#8a5a32'; ctx.beginPath(); ctx.roundRect(x-204,y-14,410,44,10); ctx.fill();
